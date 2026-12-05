@@ -1,0 +1,1629 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Eco-Guardianes de Panamá - Aventura de Ecosistemas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --sky-top: #38bdf8;
+            --sky-bottom: #bae6fd;
+            --mario-green: #16a34a;
+            --mario-gold: #facc15;
+            --mario-brick: #b45309;
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        .retro-font {
+            font-family: 'Press Start 2P', cursive;
+        }
+
+        /* Estilo de botones tipo Arcade / Plataforma */
+        .btn-arcade {
+            transition: all 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+        }
+        .btn-arcade:hover {
+            transform: translateY(-2px);
+            filter: brightness(1.06);
+        }
+        .btn-arcade:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        /* Animación de pulso para bloques activos */
+        @keyframes floatBounce {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatBounce 2s ease-in-out infinite;
+        }
+
+        /* Animación para el modal de acertijo */
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.85) translateY(20px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .modal-pop {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .shake-anim {
+            animation: shakeError 0.4s ease-in-out;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        /* Custom scrollbar para pantallas muy pequeñas en modales */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col justify-between bg-sky-900">
+
+    <!-- HUD SUPERIOR ESTILO RETRO -->
+    <header id="game-hud" class="w-full bg-slate-900/95 border-b-4 border-amber-400 px-3 py-2 sm:px-6 sm:py-3 flex flex-wrap items-center justify-between gap-2 z-20 shadow-lg">
+        <!-- Título / Identidad -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-emerald-500 border-2 border-white flex items-center justify-center shadow-md text-xl sm:text-2xl">
+                🌿
+            </div>
+            <div>
+                <h1 class="text-white font-bold text-sm sm:text-lg leading-tight tracking-wide flex items-center gap-1.5">
+                    <span>ECO-GUARDIANES</span>
+                    <span class="hidden md:inline-block bg-amber-400 text-slate-900 text-xs px-2 py-0.5 rounded-full font-extrabold">5.° GRADO PANAMÁ</span>
+                </h1>
+                <p class="text-emerald-300 text-xs sm:text-sm font-medium" id="current-zone-label">Zona: Bosque Tropical y Manglares</p>
+            </div>
+        </div>
+
+        <!-- Marcadores Centrales -->
+        <div class="flex items-center gap-3 sm:gap-6 bg-slate-800/90 px-3 py-1.5 sm:px-5 sm:py-2 rounded-2xl border-2 border-slate-700">
+            <!-- Puntos -->
+            <div class="text-center">
+                <div class="text-[10px] sm:text-xs text-amber-300 uppercase font-bold tracking-wider">Puntos</div>
+                <div id="hud-score" class="retro-font text-xs sm:text-base text-white mt-0.5">0000</div>
+            </div>
+
+            <div class="h-7 w-0.5 bg-slate-600"></div>
+
+            <!-- Eco-Hojas / Monedas -->
+            <div class="text-center">
+                <div class="text-[10px] sm:text-xs text-emerald-300 uppercase font-bold tracking-wider">Eco-Hojas</div>
+                <div class="flex items-center justify-center gap-1 mt-0.5">
+                    <span class="text-sm sm:text-base">🍃</span>
+                    <span id="hud-leaves" class="retro-font text-xs sm:text-base text-emerald-400">0</span>
+                </div>
+            </div>
+
+            <div class="h-7 w-0.5 bg-slate-600"></div>
+
+            <!-- Acertijos Resueltos -->
+            <div class="text-center">
+                <div class="text-[10px] sm:text-xs text-sky-300 uppercase font-bold tracking-wider">Aciertos</div>
+                <div id="hud-solved" class="retro-font text-xs sm:text-base text-sky-300 mt-0.5">0/8</div>
+            </div>
+        </div>
+
+        <!-- Barra de Progreso y Botones de Control -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Barra de progreso Eco-Guardián -->
+            <div class="hidden lg:flex flex-col w-40">
+                <div class="flex justify-between text-[11px] font-bold text-emerald-300 mb-1">
+                    <span>Progreso Misión</span>
+                    <span id="hud-percent">0%</span>
+                </div>
+                <div class="w-full h-3 bg-slate-700 rounded-full overflow-hidden border border-slate-500 p-0.5">
+                    <div id="hud-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 via-lime-400 to-amber-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Botón de Ayuda Rápida -->
+            <button onclick="openHelpModal()" title="Instrucciones" class="btn-arcade bg-sky-500 hover:bg-sky-400 text-white font-bold px-3 py-2 rounded-xl border-2 border-white text-xs sm:text-sm flex items-center gap-1">
+                <span>❓</span>
+                <span class="hidden sm:inline">Ayuda</span>
+            </button>
+
+            <!-- Botón Sonido -->
+            <button id="btn-sound" onclick="toggleSound()" title="Activar/Silenciar Sonido" class="btn-arcade bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-3 py-2 rounded-xl border-2 border-white text-xs sm:text-sm flex items-center gap-1">
+                <span id="sound-icon">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL DEL JUEGO (CANVAS INTERACTIVO) -->
+    <main id="canvas-wrapper" class="relative flex-1 w-full overflow-hidden">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Aviso flotante de guía para el niño -->
+        <div id="floating-hint" class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 bg-white/95 text-slate-800 px-4 py-1.5 rounded-full shadow-lg border-2 border-emerald-500 text-xs sm:text-sm font-bold flex items-center gap-2 z-10 transition-opacity duration-300">
+            <span class="text-lg">👆</span>
+            <span>¡Haz clic en los bloques <strong class="text-amber-600">[ ? ]</strong> o toca las hojas doradas para ganar puntos y resolver acertijos!</span>
+        </div>
+
+        <!-- CONTROLES TÁCTILES / TECLADO OPCIONALES EN ESQUINA INFERIOR -->
+        <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+            <!-- Controles Direccionales para mover a Eco-Guard manualmente si desean -->
+            <div class="flex items-center gap-2 pointer-events-auto bg-slate-900/60 backdrop-blur-sm p-1.5 rounded-2xl border border-white/25">
+                <button id="ctrl-left" class="btn-arcade w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-800 text-white font-bold text-xl border-2 border-slate-500 flex items-center justify-center active:bg-emerald-600" aria-label="Mover izquierda">◀</button>
+                <button id="ctrl-right" class="btn-arcade w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-slate-800 text-white font-bold text-xl border-2 border-slate-500 flex items-center justify-center active:bg-emerald-600" aria-label="Mover derecha">▶</button>
+                <button id="ctrl-jump" class="btn-arcade px-3 h-11 sm:h-12 rounded-xl bg-emerald-600 text-white font-bold text-sm sm:text-base border-2 border-emerald-300 flex items-center justify-center gap-1" aria-label="Saltar">
+                    <span>▲</span>
+                    <span>SALTAR</span>
+                </button>
+            </div>
+
+            <!-- Botón de siguiente acertijo rápido por si un bloque queda lejos -->
+            <button onclick="triggerNextUnsolvedBlock()" class="pointer-events-auto btn-arcade bg-amber-400 hover:bg-amber-300 text-slate-900 font-extrabold px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-2xl border-2 border-white text-xs sm:text-sm shadow-xl flex items-center gap-2">
+                <span>⚡</span>
+                <span>Ir al Siguiente Bloque [?]</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- PANTALLA DE INICIO (OVERLAY BIENVENIDA) -->
+    <div id="start-screen" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="modal-pop bg-gradient-to-b from-sky-50 to-emerald-50 border-4 border-amber-400 rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center shadow-2xl relative overflow-hidden">
+            <!-- Decoración superior -->
+            <div class="flex justify-center gap-3 text-3xl sm:text-4xl mb-2">
+                <span>🌴</span><span>🐸</span><span>🦅</span><span>🐠</span><span>🌊</span>
+            </div>
+            <span class="inline-block bg-emerald-600 text-white text-xs sm:text-sm font-bold px-3 py-1 rounded-full mb-2 tracking-wide">
+                PROYECTO INTERDISCIPLINARIO • 5.° GRADO MEDUCA
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-2">
+                Eco-Guardianes de Panamá
+            </h2>
+            <p class="text-slate-700 text-sm sm:text-base mb-5 leading-relaxed">
+                ¡Acompaña a <strong>Eco-Guard</strong> en una aventura por los ecosistemas de Panamá! Haz clic en los bloques sorpresa <span class="inline-block bg-amber-400 text-slate-900 font-extrabold px-2 py-0.5 rounded border border-amber-600">?</span> para ganar puntos al instante y demostrar cuánto sabes sobre nuestra naturaleza.
+            </p>
+
+            <!-- Tarjetas de cómo jugar -->
+            <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-6 text-left">
+                <div class="bg-white p-3 rounded-2xl border-2 border-sky-200 shadow-sm">
+                    <div class="text-2xl mb-1">👆</div>
+                    <div class="font-bold text-slate-800 text-xs sm:text-sm">1. Haz Clic</div>
+                    <div class="text-[11px] sm:text-xs text-slate-600">Toca cualquier bloque <strong>[?]</strong> o moneda hoja.</div>
+                </div>
+                <div class="bg-white p-3 rounded-2xl border-2 border-amber-200 shadow-sm">
+                    <div class="text-2xl mb-1">🪙</div>
+                    <div class="font-bold text-slate-800 text-xs sm:text-sm">2. Gana Puntos</div>
+                    <div class="text-[11px] sm:text-xs text-slate-600">Recibe <strong>+100 pts</strong> al instante al golpearlo.</div>
+                </div>
+                <div class="bg-white p-3 rounded-2xl border-2 border-emerald-200 shadow-sm">
+                    <div class="text-2xl mb-1">🧠</div>
+                    <div class="font-bold text-slate-800 text-xs sm:text-sm">3. Acertijo</div>
+                    <div class="text-[11px] sm:text-xs text-slate-600">Responde y mira al instante si acertaste.</div>
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="btn-arcade w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-green-600 text-white font-extrabold text-lg sm:text-xl px-8 py-4 rounded-2xl border-4 border-white shadow-xl flex items-center justify-center gap-3 mx-auto">
+                <span>▶</span>
+                <span>¡COMENZAR AVENTURA!</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL DE ACERTIJO ECOLÓGICO INSTANTÁNEO -->
+    <div id="riddle-modal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-40 flex items-center justify-center p-3 sm:p-5">
+        <div id="riddle-card" class="modal-pop bg-white border-4 border-amber-400 rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+            <!-- Cabecera del Modal -->
+            <div id="riddle-header" class="bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between text-white">
+                <div class="flex items-center gap-2.5">
+                    <span id="riddle-badge-icon" class="text-2xl sm:text-3xl bg-white/20 p-1.5 rounded-xl">🌿</span>
+                    <div>
+                        <div class="text-[11px] sm:text-xs uppercase tracking-wider font-bold text-emerald-100" id="riddle-ecosystem">Ecosistema de Panamá</div>
+                        <h3 class="font-extrabold text-base sm:text-lg leading-tight" id="riddle-title">Desafío Eco-Guardián #1</h3>
+                    </div>
+                </div>
+                <div class="bg-amber-400 text-slate-900 font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-full border-2 border-white shadow">
+                    +100 PTS OBTENIDOS
+                </div>
+            </div>
+
+            <!-- Cuerpo del Acertijo -->
+            <div class="p-5 sm:p-6 overflow-y-auto custom-scroll flex-1">
+                <!-- Pista o Contexto -->
+                <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl p-3.5 sm:p-4 mb-4">
+                    <p class="text-slate-800 font-bold text-base sm:text-xl leading-snug" id="riddle-question">
+                        ¿Cuál es la función principal de los manglares en la Bahía de Panamá?
+                    </p>
+                </div>
+
+                <!-- Opciones de Respuesta -->
+                <div id="riddle-options" class="grid grid-cols-1 gap-2.5 sm:gap-3">
+                    <!-- Las opciones se generan dinámicamente aquí -->
+                </div>
+
+                <!-- RETROALIMENTACIÓN INSTANTÁNEA (OCULTA HASTA RESPONDER) -->
+                <div id="instant-feedback" class="hidden mt-5 rounded-2xl p-4 sm:p-5 border-4 transition-all duration-300">
+                    <div class="flex items-start gap-3">
+                        <div id="feedback-emoji" class="text-3xl sm:text-4xl shrink-0">🎉</div>
+                        <div class="flex-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                                <h4 id="feedback-heading" class="font-extrabold text-lg sm:text-xl">¡EXCELENTE! ¡ACERTASTE!</h4>
+                                <span id="feedback-points-badge" class="font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full bg-white shadow-sm">+250 PTS EXTRA</span>
+                            </div>
+                            <p id="feedback-explanation" class="text-sm sm:text-base font-medium leading-relaxed">
+                                Explicación educativa aquí.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pie del Modal -->
+            <div class="bg-slate-100 px-5 py-3.5 border-t-2 border-slate-200 flex items-center justify-between">
+                <span class="text-xs sm:text-sm text-slate-600 font-semibold" id="riddle-footer-hint">
+                    Elige una respuesta para ver al instante si acertaste
+                </span>
+                <button id="btn-continue-game" onclick="closeRiddleModal()" class="hidden btn-arcade bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-5 py-2.5 rounded-xl border-2 border-white text-sm sm:text-base flex items-center gap-2">
+                    <span>Continuar Aventura</span>
+                    <span>➔</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE AYUDA -->
+    <div id="help-modal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="modal-pop bg-white border-4 border-sky-400 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xl font-extrabold text-slate-900 flex items-center gap-2">
+                    <span>🧭</span> Guía del Eco-Guardián
+                </h3>
+                <button onclick="closeHelpModal()" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 font-bold text-slate-700">✕</button>
+            </div>
+            <ul class="space-y-3 text-sm sm:text-base text-slate-700 mb-5">
+                <li class="flex items-start gap-2.5">
+                    <span class="text-xl">🟨</span>
+                    <span><strong>Clic en bloques [?]:</strong> Haz clic o toca cualquier bloque dorado con signo de interrogación. ¡Eco-Guard saltará hacia él y ganarás <strong>+100 puntos</strong> al instante!</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-xl">💡</span>
+                    <span><strong>Acertijo inmediato:</strong> Se abrirá una pregunta sobre los ecosistemas de Panamá. Al elegir tu respuesta sabrás al instante si acertaste y ganarás <strong>+250 puntos extra</strong>.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-xl">🍃</span>
+                    <span><strong>Eco-Hojas y Animales:</strong> También puedes hacer clic en las hojas flotantes o fauna panameña para sumar puntos extra.</span>
+                </li>
+                <li class="flex items-start gap-2.5">
+                    <span class="text-xl">🎮</span>
+                    <span><strong>Controles opcionales:</strong> Puedes usar las flechas del teclado (◀ ▶ ▲) o los botones en pantalla para explorar todo el paisaje.</span>
+                </li>
+            </ul>
+            <button onclick="closeHelpModal()" class="btn-arcade w-full bg-sky-500 text-white font-extrabold py-3 rounded-xl border-2 border-white">
+                ¡Entendido!
+            </button>
+        </div>
+    </div>
+
+    <!-- PANTALLA FINAL DE VICTORIA / MEDALLA ECO-GUARDIÁN -->
+    <div id="victory-modal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md z-50 flex items-center justify-center p-4">
+        <div class="modal-pop bg-gradient-to-b from-amber-50 via-white to-emerald-50 border-4 border-amber-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center shadow-2xl">
+            <div class="w-20 h-20 sm:w-24 sm:h-24 mx-auto bg-gradient-to-tr from-amber-400 to-yellow-200 rounded-full border-4 border-white shadow-xl flex items-center justify-center text-5xl sm:text-6xl mb-3 animate-float">
+                🏅
+            </div>
+            <span class="inline-block bg-emerald-600 text-white text-xs font-extrabold px-3 py-1 rounded-full mb-2">
+                ¡MISIÓN CUMPLIDA EN PANAMÁ!
+            </span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
+                ¡Eres un Eco-Guardián Oficial!
+            </h2>
+            <p class="text-slate-600 text-sm sm:text-base mb-5">
+                Has explorado los ecosistemas de Panamá y protegido nuestra biodiversidad con tus conocimientos.
+            </p>
+
+            <!-- Resumen de Estadísticas -->
+            <div class="grid grid-cols-3 gap-3 bg-slate-900 text-white p-4 rounded-2xl mb-6 border-2 border-amber-400">
+                <div>
+                    <div class="text-[11px] text-amber-300 font-bold uppercase">Puntaje Final</div>
+                    <div id="final-score" class="retro-font text-sm sm:text-lg text-white mt-1">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-emerald-300 font-bold uppercase">Aciertos</div>
+                    <div id="final-accuracy" class="retro-font text-sm sm:text-lg text-emerald-400 mt-1">8/8</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-sky-300 font-bold uppercase">Eco-Hojas</div>
+                    <div id="final-leaves" class="retro-font text-sm sm:text-lg text-sky-300 mt-1">0</div>
+                </div>
+            </div>
+
+            <button onclick="restartGame()" class="btn-arcade w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-base sm:text-lg py-3.5 px-6 rounded-2xl border-4 border-white shadow-lg flex items-center justify-center gap-2">
+                <span>🔄</span>
+                <span>Jugar de Nuevo</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. SISTEMA DE AUDIO RETRO SINTETIZADO (WEB AUDIO API)
+         * Genera efectos estilo plataforma clásica sin archivos externos
+         * ============================================================================
+         */
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const icon = document.getElementById('sound-icon');
+            const btn = document.getElementById('btn-sound');
+            if (soundEnabled) {
+                icon.textContent = '🔊';
+                btn.classList.remove('bg-slate-400');
+                btn.classList.add('bg-amber-400');
+                initAudio();
+                playTone(523.25, 'sine', 0.08, 0.1);
+            } else {
+                icon.textContent = '🔇';
+                btn.classList.remove('bg-amber-400');
+                btn.classList.add('bg-slate-400');
+            }
+        }
+
+        function playTone(freq, type = 'square', duration = 0.12, volume = 0.12, delay = 0) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {
+                // Ignorar errores si el navegador bloquea audio antes de interacción
+            }
+        }
+
+        const SFX = {
+            jump: () => {
+                if (!soundEnabled) return;
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(520, audioCtx.currentTime + 0.18);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.18);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.18);
+            },
+            coin: () => {
+                playTone(987.77, 'square', 0.08, 0.11, 0);      // B5
+                playTone(1318.51, 'square', 0.22, 0.11, 0.07);  // E6
+            },
+            blockHit: () => {
+                playTone(330, 'triangle', 0.08, 0.15, 0);
+                playTone(660, 'square', 0.14, 0.12, 0.06);
+            },
+            correct: () => {
+                playTone(523.25, 'square', 0.1, 0.12, 0);     // C5
+                playTone(659.25, 'square', 0.1, 0.12, 0.09);  // E5
+                playTone(783.99, 'square', 0.1, 0.12, 0.18);  // G5
+                playTone(1046.50, 'square', 0.3, 0.14, 0.27); // C6
+            },
+            wrong: () => {
+                playTone(240, 'sawtooth', 0.16, 0.11, 0);
+                playTone(185, 'sawtooth', 0.26, 0.11, 0.15);
+            },
+            victory: () => {
+                const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                const times = [0, 0.12, 0.24, 0.36, 0.52, 0.66];
+                notes.forEach((n, i) => playTone(n, 'square', 0.18, 0.13, times[i]));
+            }
+        };
+
+        /**
+         * ============================================================================
+         * 2. BANCO DE ACERTIJOS EDUCATIVOS (5.° GRADO MEDUCA - PANAMÁ)
+         * ============================================================================
+         */
+        const RIDDLES_DATA = [
+            {
+                id: 1,
+                ecosystem: "Manglares de la Bahía de Panamá",
+                icon: "🦀",
+                title: "Acertijo #1: El Escudo Costero",
+                question: "Soy un bosque que crece donde se mezcla el agua dulce con el agua salada del mar. Mis raíces parecen zancos y protejo las costas de Panamá contra inundaciones. ¿Quién soy?",
+                options: [
+                    "El ecosistema de Manglar",
+                    "El desierto de Sarigua",
+                    "El páramo de tierras altas"
+                ],
+                correctIndex: 0,
+                explanation: "¡Exacto! Los manglares de Panamá actúan como barreras naturales contra olas y mareas, además de ser guarderías para peces, camarones y aves migratorias."
+            },
+            {
+                id: 2,
+                ecosystem: "Bosque Tropical Húmedo (Darién y Soberanía)",
+                icon: "🦅",
+                title: "Acertijo #2: El Rey de los Cielos Panameños",
+                question: "Vivo en las copas de los árboles más altos del Bosque Tropical Húmedo de Panamá. Soy el ave nacional y una de las rapaces más poderosas del mundo. ¿Qué animal soy?",
+                options: [
+                    "El Pelícano Pardo",
+                    "El Águila Arpía",
+                    "El Tucán Pico Iris"
+                ],
+                correctIndex: 1,
+                explanation: "¡Correcto! El Águila Arpía es el Ave Nacional de Panamá y habita en bosques tropicales saludables como el Parque Nacional Darién."
+            },
+            {
+                id: 3,
+                ecosystem: "Cuenca Hidrográfica del Canal de Panamá",
+                icon: "🚢",
+                title: "Acertijo #3: El Agua que Mueve Barcos",
+                question: "¿Por qué es vital cuidar los bosques alrededor de la Cuenca del Canal de Panamá?",
+                options: [
+                    "Porque producen agua salada para los océanos",
+                    "Porque capturan la lluvia, evitan la erosión y mantienen el agua dulce que permite funcionar al Canal",
+                    "Porque impiden que llueva en el país"
+                ],
+                correctIndex: 1,
+                explanation: "¡Muy bien! Los bosques de la Cuenca Hidrográfica funcionan como esponjas gigantes que regulan el agua dulce necesaria para el Canal y para el consumo humano."
+            },
+            {
+                id: 4,
+                ecosystem: "Arrecifes de Coral (Bocas del Toro y Coiba)",
+                icon: "🐠",
+                title: "Acertijo #4: Las Selvas del Mar",
+                question: "En las aguas cristalinas de Bocas del Toro y el Parque Nacional Coiba formamos estructuras coloridas donde viven miles de peces y tortugas. ¿Qué ecosistema marino somos?",
+                options: [
+                    "Los Arrecifes de Coral",
+                    "Los ríos subterráneos",
+                    "Los bosques secos"
+                ],
+                correctIndex: 0,
+                explanation: "¡Acertaste! Los arrecifes de coral albergan cerca del 25% de toda la vida marina y protegen nuestras playas de la fuerza del oleaje."
+            },
+            {
+                id: 5,
+                ecosystem: "Bosque Nuboso de Tierras Altas (Chiriquí)",
+                icon: "🐸",
+                title: "Acertijo #5: Tesoro Anfibio de Panamá",
+                question: "Soy pequeña, de color amarillo brillante con manchas negras, y soy un símbolo de la biodiversidad y conservación de Panamá. ¿Quién soy?",
+                options: [
+                    "La Iguana Verde",
+                    "La Rana Dorada Panameña",
+                    "La Tortuga Carey"
+                ],
+                correctIndex: 1,
+                explanation: "¡Excelente! La Rana Dorada (Atelopus zeteki) es una especie endémica de Panamá y un indicador clave de la salud de nuestros bosques y quebradas."
+            },
+            {
+                id: 6,
+                ecosystem: "Recursos Naturales Renovables",
+                icon: "☀️",
+                title: "Acertijo #6: Energía Limpia para el Futuro",
+                question: "¿Cuál de los siguientes grupos contiene únicamente recursos naturales RENOVABLES que debemos usar de forma sostenible en Panamá?",
+                options: [
+                    "Petróleo, carbón mineral y gas natural",
+                    "Luz solar, viento, agua y bosques bien cuidados",
+                    "Plástico, aluminio y gasolina"
+                ],
+                correctIndex: 1,
+                explanation: "¡Fantástico! La energía solar, el viento y el agua son recursos renovables que no contaminan y ayudan a proteger el clima del planeta."
+            },
+            {
+                id: 7,
+                ecosystem: "Sostenibilidad Ambiental y las 3R",
+                icon: "♻️",
+                title: "Acertijo #7: Acción Eco-Guardián en la Escuela",
+                question: "Si llevas tu propia botella reutilizable a la escuela en lugar de comprar botellas plásticas desechables todos los días, ¿qué regla ecológica aplicas primero?",
+                options: [
+                    "Reducir los residuos desde el origen",
+                    "Contaminar los ríos cercanos",
+                    "Quemar los desechos plásticos"
+                ],
+                correctIndex: 0,
+                explanation: "¡Genial! REDUCIR es la primera y más importante de las 3R (Reducir, Reutilizar y Reciclar), porque evita que se genere basura plástica que llega a los ríos y mares."
+            },
+            {
+                id: 8,
+                ecosystem: "Equilibrio Ecológico y Cadenas Alimenticias",
+                icon: "🌱",
+                title: "Acertijo #8: El Motor de los Ecosistemas",
+                question: "En todo ecosistema terrestre de Panamá, ¿quiénes son los 'productores' que fabrican su propio alimento usando la luz del sol y producen oxígeno?",
+                options: [
+                    "Los jaguares y pumas",
+                    "Las plantas y los árboles",
+                    "Los hongos y bacterias"
+                ],
+                correctIndex: 1,
+                explanation: "¡Brillante! Mediante la fotosíntesis, las plantas y los árboles transforman la luz solar en energía y nos regalan el oxígeno que respiramos."
+            }
+        ];
+
+        /**
+         * ============================================================================
+         * 3. MOTOR DEL JUEGO DE PLATAFORMAS EN HTML5 CANVAS
+         * ============================================================================
+         */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Estado global del juego
+        const gameState = {
+            started: false,
+            modalOpen: false,
+            score: 0,
+            leaves: 0,
+            solvedCount: 0,
+            totalRiddles: RIDDLES_DATA.length,
+            activeRiddleIndex: null,
+            cameraX: 0,
+            worldWidth: 2750,
+            groundHeight: 84,
+            keys: { left: false, right: false, up: false },
+            particles: [],
+            floatingTexts: [],
+            clouds: []
+        };
+
+        // Jugador: "Eco-Guard" (Héroe original con gorra verde de guardabosques)
+        const player = {
+            x: 90,
+            y: 200,
+            width: 44,
+            height: 54,
+            vx: 0,
+            vy: 0,
+            speed: 5.2,
+            jumpForce: -14.5,
+            gravity: 0.68,
+            grounded: false,
+            facing: 1, // 1 derecha, -1 izquierda
+            walkFrame: 0,
+            autoTargetBlock: null // Si el niño hace clic en un bloque, Eco-Guard salta hacia allá
+        };
+
+        // Bloques Misteriosos [?] distribuidos a lo largo de los ecosistemas de Panamá
+        let mysteryBlocks = [];
+        // Hojas doradas / monedas coleccionables
+        let ecoLeaves = [];
+        // Tuberías verdes estilo clásico + fauna decorativa
+        let ecoPipes = [];
+        // Plataformas elevadas
+        let platforms = [];
+
+        function initLevelEntities() {
+            const baseGroundY = canvas.height - gameState.groundHeight;
+
+            // 8 Bloques Misteriosos [?] (uno por cada acertijo)
+            const blockPositionsX = [260, 560, 880, 1200, 1520, 1840, 2160, 2480];
+            mysteryBlocks = RIDDLES_DATA.map((riddle, idx) => {
+                // Alternar alturas accesibles y divertidas
+                const heightOffset = (idx % 2 === 0) ? 145 : 175;
+                return {
+                    id: idx,
+                    x: blockPositionsX[idx],
+                    y: baseGroundY - heightOffset,
+                    width: 54,
+                    height: 54,
+                    hit: false,
+                    answeredCorrectly: false,
+                    bounceY: 0,
+                    riddle: riddle
+                };
+            });
+
+            // Plataformas de madera / tierra ecológica
+            platforms = [
+                { x: 480, y: baseGroundY - 95, width: 150, height: 22 },
+                { x: 1120, y: baseGroundY - 95, width: 150, height: 22 },
+                { x: 1760, y: baseGroundY - 95, width: 150, height: 22 },
+                { x: 2400, y: baseGroundY - 95, width: 150, height: 22 }
+            ];
+
+            // Tuberías verdes temáticas (decoración estilo clásico)
+            ecoPipes = [
+                { x: 165, width: 58, height: 65, label: "MANGLAR" },
+                { x: 730, width: 62, height: 82, label: "SELVA" },
+                { x: 1370, width: 62, height: 75, label: "CANAL" },
+                { x: 2010, width: 62, height: 88, label: "ARRECIFE" },
+                { x: 2630, width: 65, height: 95, label: "META" }
+            ];
+
+            // Eco-Hojas doradas flotantes (clicables o recogibles al tocarlas)
+            ecoLeaves = [];
+            for (let i = 0; i < 16; i++) {
+                ecoLeaves.push({
+                    x: 210 + i * 155,
+                    y: baseGroundY - (i % 3 === 0 ? 70 : 210),
+                    radius: 17,
+                    collected: false,
+                    bobOffset: i * 0.7
+                });
+            }
+
+            // Nubes blancas suaves en el cielo
+            gameState.clouds = [];
+            for (let i = 0; i < 12; i++) {
+                gameState.clouds.push({
+                    x: i * 260 + 50,
+                    y: 45 + (i % 3) * 38,
+                    scale: 0.85 + (i % 3) * 0.2,
+                    speed: 0.18 + (i % 2) * 0.1
+                });
+            }
+        }
+
+        function resizeCanvas() {
+            const wrapper = document.getElementById('canvas-wrapper');
+            const prevHeight = canvas.height || wrapper.clientHeight;
+            canvas.width = wrapper.clientWidth;
+            canvas.height = wrapper.clientHeight;
+
+            // Reajustar posiciones verticales si cambia el tamaño de pantalla
+            const baseGroundY = canvas.height - gameState.groundHeight;
+            if (player.y > baseGroundY - player.height) {
+                player.y = baseGroundY - player.height;
+            }
+            if (mysteryBlocks.length > 0) {
+                mysteryBlocks.forEach((b, idx) => {
+                    const heightOffset = (idx % 2 === 0) ? 145 : 175;
+                    b.y = baseGroundY - heightOffset;
+                });
+                platforms.forEach(p => {
+                    p.y = baseGroundY - 95;
+                });
+                ecoLeaves.forEach((leaf, i) => {
+                    leaf.y = baseGroundY - (i % 3 === 0 ? 70 : 210);
+                });
+            }
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+
+        /**
+         * ============================================================================
+         * 4. EFECTOS VISUALES (PARTÍCULAS Y PUNTOS FLOTANTES)
+         * ============================================================================
+         */
+        function spawnFloatingText(x, y, text, color = '#facc15') {
+            gameState.floatingTexts.push({
+                x,
+                y,
+                text,
+                color,
+                alpha: 1,
+                vy: -2.2
+            });
+        }
+
+        function spawnParticles(x, y, colors, count = 18) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+                const speed = 2.5 + Math.random() * 4.5;
+                gameState.particles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 2,
+                    size: 5 + Math.random() * 5,
+                    color: colors[i % colors.length],
+                    life: 1
+                });
+            }
+        }
+
+        function addScore(points) {
+            gameState.score += points;
+            document.getElementById('hud-score').textContent = String(gameState.score).padStart(4, '0');
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-score').textContent = String(gameState.score).padStart(4, '0');
+            document.getElementById('hud-leaves').textContent = gameState.leaves;
+            document.getElementById('hud-solved').textContent = `${gameState.solvedCount}/${gameState.totalRiddles}`;
+
+            const pct = Math.round((gameState.solvedCount / gameState.totalRiddles) * 100);
+            document.getElementById('hud-percent').textContent = `${pct}%`;
+            document.getElementById('hud-progress-bar').style.width = `${pct}%`;
+
+            // Actualizar etiqueta de zona según posición de cámara
+            const zoneLabel = document.getElementById('current-zone-label');
+            if (gameState.cameraX < 600) {
+                zoneLabel.textContent = "Zona 1: Manglares de la Bahía de Panamá";
+            } else if (gameState.cameraX < 1300) {
+                zoneLabel.textContent = "Zona 2: Bosque Tropical y Cuenca del Canal";
+            } else if (gameState.cameraX < 1950) {
+                zoneLabel.textContent = "Zona 3: Arrecifes de Coral y Tierras Altas";
+            } else {
+                zoneLabel.textContent = "Zona 4: Sostenibilidad y Futuro Verde";
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 5. INTERACCIÓN POR CLIC DIRECTO / TOQUE (ACCESIBLE PARA NIÑOS)
+         * ============================================================================
+         */
+        function handleCanvasPointer(clientX, clientY) {
+            if (!gameState.started || gameState.modalOpen) return;
+            initAudio();
+
+            const rect = canvas.getBoundingClientRect();
+            const clickX = clientX - rect.left + gameState.cameraX;
+            const clickY = clientY - rect.top;
+
+            // 1. Verificar si hizo clic en algún Bloque Misterioso [?] (con margen generoso para niños)
+            const hitMargin = 18;
+            for (let block of mysteryBlocks) {
+                if (
+                    clickX >= block.x - hitMargin &&
+                    clickX <= block.x + block.width + hitMargin &&
+                    clickY >= block.y - hitMargin &&
+                    clickY <= block.y + block.height + hitMargin
+                ) {
+                    activateMysteryBlock(block);
+                    return;
+                }
+            }
+
+            // 2. Verificar si hizo clic en alguna Eco-Hoja Dorada
+            for (let leaf of ecoLeaves) {
+                if (!leaf.collected) {
+                    const dist = Math.hypot(clickX - leaf.x, clickY - leaf.y);
+                    if (dist <= leaf.radius + 20) {
+                        collectEcoLeaf(leaf);
+                        return;
+                    }
+                }
+            }
+
+            // 3. Si hizo clic en otra parte del escenario, mover/saltar hacia ese punto
+            if (clickX > player.x + player.width / 2) {
+                player.facing = 1;
+                player.vx = 6;
+            } else {
+                player.facing = -1;
+                player.vx = -6;
+            }
+            if (player.grounded) {
+                player.vy = player.jumpForce * 0.85;
+                player.grounded = false;
+                SFX.jump();
+            }
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            handleCanvasPointer(e.clientX, e.clientY);
+        });
+
+        function collectEcoLeaf(leaf) {
+            if (leaf.collected) return;
+            leaf.collected = true;
+            gameState.leaves += 1;
+            addScore(50);
+            updateHUD();
+            SFX.coin();
+            spawnParticles(leaf.x, leaf.y, ['#facc15', '#4ade80', '#ffffff'], 12);
+            spawnFloatingText(leaf.x, leaf.y - 10, '+50 PTS 🍃', '#4ade80');
+        }
+
+        /**
+         * Activa un bloque [?]: Eco-Guard salta hacia él, se suman +100 pts al instante
+         * y se abre inmediatamente el acertijo ecológico.
+         */
+        function activateMysteryBlock(block) {
+            // Acercar a Eco-Guard visualmente debajo del bloque con un salto animado
+            player.x = block.x + (block.width - player.width) / 2;
+            player.y = block.y + block.height + 6;
+            player.vy = -5;
+            player.grounded = false;
+
+            // Rebote del bloque
+            block.bounceY = -14;
+            SFX.blockHit();
+
+            // Si es la primera vez que lo golpea, dar +100 puntos al instante
+            if (!block.hit) {
+                block.hit = true;
+                addScore(100);
+                spawnParticles(
+                    block.x + block.width / 2,
+                    block.y + block.height / 2,
+                    ['#facc15', '#fb923c', '#4ade80', '#38bdf8'],
+                    22
+                );
+                spawnFloatingText(block.x + block.width / 2, block.y - 12, '+100 PTS!', '#fde047');
+            }
+
+            // Abrir el acertijo al instante
+            setTimeout(() => {
+                openRiddleModal(block.id);
+            }, 220);
+        }
+
+        function triggerNextUnsolvedBlock() {
+            if (gameState.modalOpen) return;
+            const nextBlock = mysteryBlocks.find(b => !b.answeredCorrectly) || mysteryBlocks[0];
+            if (nextBlock) {
+                // Centrar cámara suavemente hacia el bloque
+                gameState.cameraX = Math.max(0, Math.min(gameState.worldWidth - canvas.width, nextBlock.x - canvas.width / 2 + 27));
+                updateHUD();
+                activateMysteryBlock(nextBlock);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 6. LÓGICA DEL MODAL DE ACERTIJOS Y RETROALIMENTACIÓN INSTANTÁNEA
+         * ============================================================================
+         */
+        function openRiddleModal(blockIndex) {
+            const block = mysteryBlocks[blockIndex];
+            const riddle = block.riddle;
+            gameState.activeRiddleIndex = blockIndex;
+            gameState.modalOpen = true;
+
+            // Ocultar pista superior mientras responde
+            document.getElementById('floating-hint').style.opacity = '0';
+
+            // Rellenar datos del acertijo
+            document.getElementById('riddle-badge-icon').textContent = riddle.icon;
+            document.getElementById('riddle-ecosystem').textContent = riddle.ecosystem;
+            document.getElementById('riddle-title').textContent = riddle.title;
+            document.getElementById('riddle-question').textContent = riddle.question;
+
+            // Limpiar retroalimentación previa
+            const feedbackBox = document.getElementById('instant-feedback');
+            feedbackBox.classList.add('hidden');
+            document.getElementById('btn-continue-game').classList.add('hidden');
+            document.getElementById('riddle-footer-hint').textContent = 'Haz clic en una opción para ver al instante si acertaste';
+
+            // Generar botones de opciones
+            const optionsContainer = document.getElementById('riddle-options');
+            optionsContainer.innerHTML = '';
+
+            const letters = ['A', 'B', 'C'];
+            riddle.options.forEach((optText, optIdx) => {
+                const btn = document.createElement('button');
+                btn.className = 'btn-arcade w-full text-left bg-slate-50 hover:bg-amber-50 border-3 border-slate-300 hover:border-amber-400 rounded-2xl p-3.5 sm:p-4 flex items-center gap-3.5 transition-all';
+                btn.innerHTML = `
+                    <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 text-slate-900 font-extrabold flex items-center justify-center shrink-0 text-base sm:text-lg border-2 border-amber-600">
+                        ${letters[optIdx]}
+                    </span>
+                    <span class="font-bold text-slate-800 text-sm sm:text-base leading-snug">${optText}</span>
+                `;
+                btn.onclick = () => evaluateRiddleAnswer(optIdx, btn);
+                optionsContainer.appendChild(btn);
+            });
+
+            document.getElementById('riddle-modal').classList.remove('hidden');
+        }
+
+        function evaluateRiddleAnswer(selectedIndex, clickedBtn) {
+            const block = mysteryBlocks[gameState.activeRiddleIndex];
+            const riddle = block.riddle;
+            const isCorrect = selectedIndex === riddle.correctIndex;
+
+            // Deshabilitar todos los botones de opciones para evitar doble clic
+            const allButtons = document.querySelectorAll('#riddle-options button');
+            allButtons.forEach((btn, idx) => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-amber-50', 'hover:border-amber-400');
+
+                if (idx === riddle.correctIndex) {
+                    // Marcar la respuesta correcta en verde brillante
+                    btn.classList.remove('bg-slate-50', 'border-slate-300');
+                    btn.classList.add('bg-emerald-100', 'border-emerald-500', 'ring-4', 'ring-emerald-300');
+                    btn.querySelector('span:first-child').classList.replace('bg-amber-400', 'bg-emerald-500');
+                    btn.querySelector('span:first-child').classList.add('text-white');
+                } else if (idx === selectedIndex && !isCorrect) {
+                    // Marcar la incorrecta seleccionada en rojo suave
+                    btn.classList.remove('bg-slate-50', 'border-slate-300');
+                    btn.classList.add('bg-rose-100', 'border-rose-500');
+                    btn.querySelector('span:first-child').classList.replace('bg-amber-400', 'bg-rose-500');
+                    btn.querySelector('span:first-child').classList.add('text-white');
+                } else {
+                    btn.classList.add('opacity-55');
+                }
+            });
+
+            // Mostrar retroalimentación instantánea
+            const feedbackBox = document.getElementById('instant-feedback');
+            const feedbackEmoji = document.getElementById('feedback-emoji');
+            const feedbackHeading = document.getElementById('feedback-heading');
+            const feedbackBadge = document.getElementById('feedback-points-badge');
+            const feedbackExplanation = document.getElementById('feedback-explanation');
+            const riddleCard = document.getElementById('riddle-card');
+
+            feedbackBox.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-500', 'text-emerald-950', 'bg-rose-50', 'border-rose-400', 'text-rose-950');
+
+            if (isCorrect) {
+                SFX.correct();
+                feedbackBox.classList.add('bg-emerald-50', 'border-emerald-500', 'text-emerald-950');
+                feedbackEmoji.textContent = '🌟';
+                feedbackHeading.textContent = '¡ACERTASTE AL INSTANTE!';
+
+                if (!block.answeredCorrectly) {
+                    block.answeredCorrectly = true;
+                    gameState.solvedCount += 1;
+                    addScore(250);
+                    feedbackBadge.textContent = '+250 PTS EXTRA';
+                    feedbackBadge.className = 'font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full bg-emerald-500 text-white shadow';
+                } else {
+                    feedbackBadge.textContent = '¡YA COMPLETADO!';
+                    feedbackBadge.className = 'font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full bg-emerald-200 text-emerald-900';
+                }
+
+                // Partículas de celebración en el canvas detrás
+                spawnParticles(block.x + 27, block.y, ['#10b981', '#facc15', '#38bdf8', '#a3e635'], 30);
+            } else {
+                SFX.wrong();
+                riddleCard.classList.remove('shake-anim');
+                void riddleCard.offsetWidth; // Reiniciar animación
+                riddleCard.classList.add('shake-anim');
+
+                feedbackBox.classList.add('bg-rose-50', 'border-rose-400', 'text-rose-950');
+                feedbackEmoji.textContent = '💡';
+                feedbackHeading.textContent = '¡CASI! APRENDAMOS JUNTOS';
+                feedbackBadge.textContent = 'REVISA LA PISTA VERDE';
+                feedbackBadge.className = 'font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full bg-rose-500 text-white shadow';
+            }
+
+            feedbackExplanation.textContent = riddle.explanation;
+            document.getElementById('riddle-footer-hint').textContent = isCorrect
+                ? '¡Sigue explorando los ecosistemas de Panamá!'
+                : 'Puedes volver a intentar este bloque o seguir explorando';
+            document.getElementById('btn-continue-game').classList.remove('hidden');
+
+            updateHUD();
+        }
+
+        function closeRiddleModal() {
+            document.getElementById('riddle-modal').classList.add('hidden');
+            gameState.modalOpen = false;
+            document.getElementById('floating-hint').style.opacity = '1';
+
+            // Verificar si completó los 8 acertijos
+            if (gameState.solvedCount >= gameState.totalRiddles) {
+                setTimeout(showVictoryScreen, 350);
+            }
+        }
+
+        function showVictoryScreen() {
+            gameState.modalOpen = true;
+            SFX.victory();
+            document.getElementById('final-score').textContent = gameState.score;
+            document.getElementById('final-accuracy').textContent = `${gameState.solvedCount}/${gameState.totalRiddles}`;
+            document.getElementById('final-leaves').textContent = gameState.leaves;
+            document.getElementById('victory-modal').classList.remove('hidden');
+        }
+
+        /**
+         * ============================================================================
+         * 7. FÍSICA Y ACTUALIZACIÓN DEL BUCLE PRINCIPAL
+         * ============================================================================
+         */
+        function update() {
+            if (!gameState.started) return;
+
+            const baseGroundY = canvas.height - gameState.groundHeight;
+
+            // Mover nubes suavemente
+            gameState.clouds.forEach(cloud => {
+                cloud.x += cloud.speed;
+                if (cloud.x > gameState.worldWidth + 150) {
+                    cloud.x = -150;
+                }
+            });
+
+            // Actualizar rebote de bloques
+            mysteryBlocks.forEach(b => {
+                if (b.bounceY < 0) {
+                    b.bounceY += 1.8;
+                    if (b.bounceY > 0) b.bounceY = 0;
+                }
+            });
+
+            // Actualizar partículas
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const p = gameState.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.22;
+                p.life -= 0.025;
+                if (p.life <= 0) gameState.particles.splice(i, 1);
+            }
+
+            // Actualizar textos flotantes (+100 PTS!)
+            for (let i = gameState.floatingTexts.length - 1; i >= 0; i--) {
+                const ft = gameState.floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.018;
+                if (ft.alpha <= 0) gameState.floatingTexts.splice(i, 1);
+            }
+
+            if (gameState.modalOpen) return;
+
+            // Movimiento horizontal de Eco-Guard
+            if (gameState.keys.left) {
+                player.vx = -player.speed;
+                player.facing = -1;
+            } else if (gameState.keys.right) {
+                player.vx = player.speed;
+                player.facing = 1;
+            } else {
+                player.vx *= 0.8;
+                if (Math.abs(player.vx) < 0.2) player.vx = 0;
+            }
+
+            if (gameState.keys.up && player.grounded) {
+                player.vy = player.jumpForce;
+                player.grounded = false;
+                SFX.jump();
+            }
+
+            // Aplicar gravedad y movimiento
+            player.x += player.vx;
+            player.y += player.vy;
+            player.vy += player.gravity;
+
+            if (Math.abs(player.vx) > 0.5 && player.grounded) {
+                player.walkFrame += 0.22;
+            } else {
+                player.walkFrame = 0;
+            }
+
+            // Límites del mundo
+            if (player.x < 20) player.x = 20;
+            if (player.x > gameState.worldWidth - player.width - 20) {
+                player.x = gameState.worldWidth - player.width - 20;
+            }
+
+            // Colisión con el suelo
+            if (player.y + player.height >= baseGroundY) {
+                player.y = baseGroundY - player.height;
+                player.vy = 0;
+                player.grounded = true;
+            }
+
+            // Colisión con plataformas elevadas (aterrizar encima)
+            platforms.forEach(plat => {
+                if (
+                    player.vy >= 0 &&
+                    player.x + player.width - 8 > plat.x &&
+                    player.x + 8 < plat.x + plat.width &&
+                    player.y + player.height >= plat.y &&
+                    player.y + player.height <= plat.y + plat.height + 12
+                ) {
+                    player.y = plat.y - player.height;
+                    player.vy = 0;
+                    player.grounded = true;
+                }
+            });
+
+            // Colisión de salto desde abajo contra Bloques Misteriosos [?]
+            mysteryBlocks.forEach(block => {
+                const hitFromBelow =
+                    player.vy < 0 &&
+                    player.x + player.width - 6 > block.x &&
+                    player.x + 6 < block.x + block.width &&
+                    player.y <= block.y + block.height &&
+                    player.y >= block.y + block.height - 20;
+
+                if (hitFromBelow) {
+                    player.vy = 2;
+                    activateMysteryBlock(block);
+                }
+            });
+
+            // Recolección de Eco-Hojas al caminar o saltar sobre ellas
+            ecoLeaves.forEach(leaf => {
+                if (!leaf.collected) {
+                    const px = player.x + player.width / 2;
+                    const py = player.y + player.height / 2;
+                    if (Math.hypot(px - leaf.x, py - leaf.y) < leaf.radius + 26) {
+                        collectEcoLeaf(leaf);
+                    }
+                }
+            });
+
+            // Cámara suave siguiendo al personaje
+            const targetCamX = player.x - canvas.width * 0.35;
+            const maxCamX = Math.max(0, gameState.worldWidth - canvas.width);
+            gameState.cameraX += (Math.max(0, Math.min(maxCamX, targetCamX)) - gameState.cameraX) * 0.1;
+
+            updateHUD();
+        }
+
+        /**
+         * ============================================================================
+         * 8. RENDERIZADO ARTÍSTICO DE ECOSISTEMAS DE PANAMÁ EN CANVAS
+         * ============================================================================
+         */
+        function drawBackground(baseGroundY) {
+            // Cielo degradado vibrante
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, baseGroundY);
+            skyGrad.addColorStop(0, '#0284c7');
+            skyGrad.addColorStop(0.55, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, canvas.width, baseGroundY);
+
+            // Sol tropical radiante
+            ctx.save();
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 110, 80, 38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+            ctx.beginPath();
+            ctx.arc(canvas.width - 110, 80, 54, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // Nubes estilo plataforma retro
+            gameState.clouds.forEach(c => {
+                const screenX = c.x - gameState.cameraX * 0.45;
+                if (screenX < -150 || screenX > canvas.width + 150) return;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+                ctx.beginPath();
+                ctx.arc(screenX, c.y, 22 * c.scale, 0, Math.PI * 2);
+                ctx.arc(screenX + 20 * c.scale, c.y - 8 * c.scale, 26 * c.scale, 0, Math.PI * 2);
+                ctx.arc(screenX + 44 * c.scale, c.y, 20 * c.scale, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Montañas lejanas (Cordillera Central / Volcán Barú estilizado)
+            for (let i = 0; i < 7; i++) {
+                const mx = i * 480 - gameState.cameraX * 0.25;
+                ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+                ctx.beginPath();
+                ctx.moveTo(mx - 120, baseGroundY);
+                ctx.lineTo(mx + 140, baseGroundY - 210);
+                ctx.lineTo(mx + 400, baseGroundY);
+                ctx.closePath();
+                ctx.fill();
+
+                // Cima iluminada
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.moveTo(mx + 140, baseGroundY - 210);
+                ctx.lineTo(mx + 95, baseGroundY - 140);
+                ctx.lineTo(mx + 140, baseGroundY - 155);
+                ctx.lineTo(mx + 185, baseGroundY - 140);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Colinas cercanas y árboles tropicales decorativos
+            for (let i = 0; i < 14; i++) {
+                const tx = i * 220 + 60 - gameState.cameraX * 0.7;
+                if (tx < -100 || tx > canvas.width + 100) continue;
+
+                // Tronco de árbol tropical
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(tx - 8, baseGroundY - 78, 16, 78);
+
+                // Copa frondosa
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(tx, baseGroundY - 88, 34, 0, Math.PI * 2);
+                ctx.arc(tx - 22, baseGroundY - 74, 24, 0, Math.PI * 2);
+                ctx.arc(tx + 22, baseGroundY - 74, 24, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawGround(baseGroundY) {
+            // Capa de tierra marrón estilo bloque clásico
+            ctx.fillStyle = '#92400e';
+            ctx.fillRect(0, baseGroundY, canvas.width, gameState.groundHeight);
+
+            // Patrón de ladrillos/piedras en la tierra
+            const tileW = 48;
+            const offsetX = -(gameState.cameraX % tileW);
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 2;
+            for (let x = offsetX; x < canvas.width; x += tileW) {
+                ctx.strokeRect(x, baseGroundY + 18, tileW, 32);
+                ctx.strokeRect(x - tileW / 2, baseGroundY + 50, tileW, 34);
+            }
+
+            // Franja superior de césped verde brillante
+            ctx.fillStyle = '#16a34a';
+            ctx.fillRect(0, baseGroundY, canvas.width, 18);
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(0, baseGroundY, canvas.width, 5);
+        }
+
+        function drawPipes(baseGroundY) {
+            ecoPipes.forEach(pipe => {
+                const sx = pipe.x - gameState.cameraX;
+                if (sx < -100 || sx > canvas.width + 100) return;
+
+                const topY = baseGroundY - pipe.height;
+
+                // Cuerpo de la tubería
+                const bodyGrad = ctx.createLinearGradient(sx, 0, sx + pipe.width, 0);
+                bodyGrad.addColorStop(0, '#15803d');
+                bodyGrad.addColorStop(0.35, '#4ade80');
+                bodyGrad.addColorStop(1, '#14532d');
+                ctx.fillStyle = bodyGrad;
+                ctx.fillRect(sx + 5, topY + 22, pipe.width - 10, pipe.height - 22);
+                ctx.strokeStyle = '#052e16';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(sx + 5, topY + 22, pipe.width - 10, pipe.height - 22);
+
+                // Borde superior de la tubería
+                ctx.fillStyle = bodyGrad;
+                ctx.fillRect(sx, topY, pipe.width, 22);
+                ctx.strokeRect(sx, topY, pipe.width, 22);
+
+                // Etiqueta del ecosistema en la tubería
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 9px Fredoka, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(pipe.label, sx + pipe.width / 2, topY + 42);
+            });
+        }
+
+        function drawPlatforms() {
+            platforms.forEach(p => {
+                const sx = p.x - gameState.cameraX;
+                if (sx < -200 || sx > canvas.width + 200) return;
+
+                ctx.fillStyle = '#b45309';
+                ctx.beginPath();
+                ctx.roundRect(sx, p.y, p.width, p.height, 8);
+                ctx.fill();
+
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.roundRect(sx, p.y, p.width, 7, [8, 8, 0, 0]);
+                ctx.fill();
+
+                ctx.strokeStyle = '#451a03';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.roundRect(sx, p.y, p.width, p.height, 8);
+                ctx.stroke();
+            });
+        }
+
+        function drawMysteryBlocks() {
+            const time = Date.now() * 0.005;
+
+            mysteryBlocks.forEach(block => {
+                const sx = block.x - gameState.cameraX;
+                if (sx < -100 || sx > canvas.width + 100) return;
+
+                // Flotación suave si aún no se responde correctamente
+                const floatOffset = block.answeredCorrectly ? 0 : Math.sin(time + block.id) * 3.5;
+                const drawY = block.y + block.bounceY + floatOffset;
+
+                ctx.save();
+
+                // Halo brillante para invitar al niño a hacer clic
+                if (!block.answeredCorrectly) {
+                    ctx.shadowColor = '#fde047';
+                    ctx.shadowBlur = 14;
+                }
+
+                // Color según estado: Amarillo dorado si pendiente, Verde esmeralda si ya acertó
+                if (block.answeredCorrectly) {
+                    ctx.fillStyle = '#10b981';
+                } else if (block.hit) {
+                    ctx.fillStyle = '#fb923c';
+                } else {
+                    ctx.fillStyle = '#facc15';
+                }
+
+                ctx.beginPath();
+                ctx.roundRect(sx, drawY, block.width, block.height, 10);
+                ctx.fill();
+
+                // Borde retro
+                ctx.shadowBlur = 0;
+                ctx.lineWidth = 3.5;
+                ctx.strokeStyle = block.answeredCorrectly ? '#064e3b' : '#78350f';
+                ctx.stroke();
+
+                // Remaches en las 4 esquinas del bloque
+                ctx.fillStyle = block.answeredCorrectly ? '#065f46' : '#92400e';
+                const rivetOffset = 6;
+                ctx.fillRect(sx + rivetOffset, drawY + rivetOffset, 4, 4);
+                ctx.fillRect(sx + block.width - rivetOffset - 4, drawY + rivetOffset, 4, 4);
+                ctx.fillRect(sx + rivetOffset, drawY + block.height - rivetOffset - 4, 4, 4);
+                ctx.fillRect(sx + block.width - rivetOffset - 4, drawY + block.height - rivetOffset - 4, 4, 4);
+
+                // Símbolo central: "?" o "✓"
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 26px "Press Start 2P", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const symbol = block.answeredCorrectly ? '✓' : '?';
+                // Sombra del texto
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.fillText(symbol, sx + block.width / 2 + 2, drawY + block.height / 2 + 3);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(symbol, sx + block.width / 2, drawY + block.height / 2 + 1);
+
+                // Etiqueta pequeña debajo/arriba con emoji del ecosistema
+                ctx.font = '18px sans-serif';
+                ctx.fillText(block.riddle.icon, sx + block.width / 2, drawY - 14);
+
+                ctx.restore();
+            });
+        }
+
+        function drawEcoLeaves() {
+            const time = Date.now() * 0.005;
+            ecoLeaves.forEach(leaf => {
+                if (leaf.collected) return;
+                const sx = leaf.x - gameState.cameraX;
+                if (sx < -60 || sx > canvas.width + 60) return;
+
+                const sy = leaf.y + Math.sin(time + leaf.bobOffset) * 5;
+
+                ctx.save();
+                ctx.fillStyle = '#fde047';
+                ctx.strokeStyle = '#15803d';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(sx, sy, leaf.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.font = '18px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🍃', sx, sy + 1);
+                ctx.restore();
+            });
+        }
+
+        /**
+         * Dibuja al personaje original "Eco-Guard" (Guardabosques juvenil de Panamá)
+         */
+        function drawPlayer() {
+            const sx = player.x - gameState.cameraX;
+            const sy = player.y;
+            const bounce = Math.abs(Math.sin(player.walkFrame)) * 3;
+
+            ctx.save();
+            ctx.translate(sx + player.width / 2, sy + player.height / 2);
+            ctx.scale(player.facing, 1);
+
+            // Botas de explorador
+            ctx.fillStyle = '#451a03';
+            const legSwing = Math.sin(player.walkFrame) * 5;
+            ctx.fillRect(-13 + legSwing, 17, 11, 10);
+            ctx.fillRect(2 - legSwing, 17, 11, 10);
+
+            // Pantalón caqui de guardabosques
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(-12, 4 - bounce, 24, 15);
+
+            // Camiseta verde de Eco-Guardián
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.roundRect(-14, -10 - bounce, 28, 17, 5);
+            ctx.fill();
+
+            // Mochila ecológica
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.roundRect(-19, -9 - bounce, 7, 15, 3);
+            ctx.fill();
+
+            // Cabeza
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(1, -18 - bounce, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Ojo expresivo
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(6, -19 - bounce, 2.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Sonrisa
+            ctx.strokeStyle = '#9a3412';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.arc(5, -15 - bounce, 3.5, 0.1, Math.PI * 0.85);
+            ctx.stroke();
+
+            // Gorra verde de explorador Eco-Guard con visera
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.arc(0, -22 - bounce, 12.5, Math.PI, 0);
+            ctx.fill();
+            // Visera
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(2, -23 - bounce, 15, 4);
+
+            ctx.restore();
+        }
+
+        function drawEffects() {
+            // Partículas
+            gameState.particles.forEach(p => {
+                const sx = p.x - gameState.cameraX;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(sx, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Textos flotantes (+100 PTS!)
+            gameState.floatingTexts.forEach(ft => {
+                const sx = ft.x - gameState.cameraX;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = 'bold 16px "Press Start 2P", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#0f172a';
+                ctx.fillText(ft.text, sx + 2, ft.y + 2);
+                ctx.fillStyle = ft.color;
+                ctx.fillText(ft.text, sx, ft.y);
+                ctx.restore();
+            });
+        }
+
+        function render() {
+            const baseGroundY = canvas.height - gameState.groundHeight;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            drawBackground(baseGroundY);
+            drawPipes(baseGroundY);
+            drawGround(baseGroundY);
+            drawPlatforms();
+            drawEcoLeaves();
+            drawMysteryBlocks();
+            drawPlayer();
+            drawEffects();
+        }
+
+        function gameLoop() {
+            update();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        /**
+         * ============================================================================
+         * 9. CONTROLES DE TECLADO, TÁCTILES Y NAVEGACIÓN DE PANTALLAS
+         * ============================================================================
+         */
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') gameState.keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') gameState.keys.right = true;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+                gameState.keys.up = true;
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') gameState.keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') gameState.keys.right = false;
+            if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') {
+                gameState.keys.up = false;
+            }
+        });
+
+        // Enlazar botones táctiles en pantalla
+        function bindHoldButton(btnId, keyName) {
+            const btn = document.getElementById(btnId);
+            const startHold = (e) => {
+                e.preventDefault();
+                initAudio();
+                gameState.keys[keyName] = true;
+            };
+            const endHold = (e) => {
+                e.preventDefault();
+                gameState.keys[keyName] = false;
+            };
+            btn.addEventListener('pointerdown', startHold);
+            btn.addEventListener('pointerup', endHold);
+            btn.addEventListener('pointerleave', endHold);
+            btn.addEventListener('pointercancel', endHold);
+        }
+
+        bindHoldButton('ctrl-left', 'left');
+        bindHoldButton('ctrl-right', 'right');
+        bindHoldButton('ctrl-jump', 'up');
+
+        function startGame() {
+            initAudio();
+            SFX.coin();
+            document.getElementById('start-screen').classList.add('hidden');
+            gameState.started = true;
+            resizeCanvas();
+            initLevelEntities();
+            updateHUD();
+        }
+
+        function restartGame() {
+            document.getElementById('victory-modal').classList.add('hidden');
+            gameState.score = 0;
+            gameState.leaves = 0;
+            gameState.solvedCount = 0;
+            gameState.cameraX = 0;
+            gameState.modalOpen = false;
+            player.x = 90;
+            player.vx = 0;
+            player.vy = 0;
+            initLevelEntities();
+            updateHUD();
+            SFX.coin();
+        }
+
+        function openHelpModal() {
+            document.getElementById('help-modal').classList.remove('hidden');
+        }
+
+        function closeHelpModal() {
+            document.getElementById('help-modal').classList.add('hidden');
+        }
+
+        // Inicialización al cargar la ventana
+        window.onload = function () {
+            resizeCanvas();
+            initLevelEntities();
+            gameLoop();
+        };
+    </script>
+</body>
+</html>

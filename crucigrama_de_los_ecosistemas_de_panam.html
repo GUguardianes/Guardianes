@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crucigrama: Ecosistemas de Panamá (5.° Grado)</title>
+    <!-- Tailwind CSS para estilos modernos y completamente responsivos -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js para efectos de sonido suaves generados por código (sin URLs externas) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Fuentes amigables y legibles para estudiantes de primaria -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* Configuración de fuentes y fondo inspirado en la naturaleza panameña */
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(135deg, #ecfdf5 0%, #f0fdfa 48%, #fefce8 100%);
+            min-height: 100vh;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Cuadrícula del crucigrama: 12 columnas exactas y adaptables */
+        .crossword-grid {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 2px;
+            background-color: #cbd5e1;
+            padding: 4px;
+            border-radius: 16px;
+            box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.08);
+        }
+
+        @media (min-width: 640px) {
+            .crossword-grid {
+                gap: 3.5px;
+                padding: 7px;
+            }
+        }
+
+        /* Celdas individuales del tablero */
+        .cw-cell {
+            position: relative;
+            aspect-ratio: 1 / 1;
+            border-radius: 6px;
+            transition: transform 0.12s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        @media (min-width: 640px) {
+            .cw-cell {
+                border-radius: 8px;
+            }
+        }
+
+        /* Celdas vacías decorativas (bloqueadas) */
+        .cw-empty {
+            background-color: #d1fae5;
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        /* Celdas activas para escribir letras */
+        .cw-letter-cell {
+            background-color: #ffffff;
+            box-shadow: 0 2px 0 #94a3b8;
+            border: 1.5px solid #cbd5e1;
+        }
+
+        /* Resaltado de la palabra seleccionada actualmente */
+        .cw-letter-cell.in-active-word {
+            background-color: #cffafe;
+            border-color: #06b6d4;
+        }
+
+        /* Celda enfocada actualmente */
+        .cw-letter-cell.is-selected {
+            background-color: #fef08a !important;
+            border-color: #eab308 !important;
+            box-shadow: 0 0 0 2px #facc15;
+            transform: scale(1.06);
+            z-index: 10;
+        }
+
+        /* Estados de validación */
+        .cw-letter-cell.is-correct {
+            background-color: #dcfce7;
+            border-color: #16a34a;
+            box-shadow: 0 2px 0 #15803d;
+        }
+
+        .cw-letter-cell.is-correct.in-active-word {
+            background-color: #bbf7d0;
+        }
+
+        .cw-letter-cell.is-wrong {
+            background-color: #fee2e2;
+            border-color: #ef4444;
+            animation: shake 0.3s ease-in-out;
+        }
+
+        .cw-letter-cell.is-hinted input {
+            color: #7c3aed;
+        }
+
+        /* Campo de texto dentro de cada celda */
+        .cw-input {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            text-align: center;
+            text-transform: uppercase;
+            font-family: 'Fredoka', sans-serif;
+            font-weight: 700;
+            color: #0f172a;
+            caret-color: transparent;
+            cursor: pointer;
+            padding-top: 4px;
+            font-size: clamp(0.8rem, 3vw, 1.4rem);
+        }
+
+        /* Número pequeño de pista en la esquina superior izquierda */
+        .cw-number {
+            position: absolute;
+            top: 1px;
+            left: 3px;
+            font-size: clamp(0.5rem, 1.45vw, 0.72rem);
+            font-weight: 800;
+            color: #047857;
+            line-height: 1;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Botones estilo juego educativo con relieve 3D */
+        .btn-game {
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+        }
+        .btn-game:hover {
+            filter: brightness(1.04);
+            transform: translateY(-1px);
+        }
+        .btn-game:active {
+            transform: translateY(2px);
+        }
+
+        /* Animaciones suaves */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-3px); }
+            75% { transform: translateX(3px); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0.88); opacity: 0; }
+            70% { transform: scale(1.03); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Elemento activo y completado en la lista de pistas */
+        .clue-item.active-clue {
+            background-color: #ecfeff;
+            border-color: #0891b2;
+            box-shadow: 0 2px 8px rgba(8, 145, 178, 0.16);
+        }
+
+        .clue-item.solved-clue {
+            background-color: #f0fdf4;
+            border-color: #86efac;
+        }
+
+        /* Hoja de trabajo limpia para impresión escolar */
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            .crossword-grid {
+                background-color: transparent !important;
+                box-shadow: none !important;
+                max-width: 470px !important;
+                margin: 0 auto !important;
+                gap: 0 !important;
+            }
+            .cw-empty {
+                background-color: transparent !important;
+                border: none !important;
+            }
+            .cw-letter-cell {
+                background-color: #ffffff !important;
+                border: 1.5px solid #000000 !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+            }
+            .cw-number, .cw-input {
+                color: #000000 !important;
+            }
+            .print-layout {
+                display: block !important;
+            }
+            .clue-card {
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+                break-inside: avoid;
+                margin-top: 16px;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-200">
+
+    <!-- Canvas superpuesto para confeti de celebración -->
+    <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50 no-print"></canvas>
+
+    <!-- Encabezado principal con temática ecológica -->
+    <header class="bg-white/90 backdrop-blur-md border-b-4 border-emerald-600 shadow-sm sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <!-- Emblema SVG de naturaleza: hoja tropical, sol y olas marinas -->
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-600 p-0.5 shadow-md flex-shrink-0">
+                    <div class="w-full h-full bg-white rounded-[14px] flex items-center justify-center">
+                        <svg viewBox="0 0 48 48" class="w-9 h-9" aria-hidden="true">
+                            <!-- Sol tropical -->
+                            <circle cx="34" cy="13" r="6" fill="#f59e0b"/>
+                            <!-- Hoja verde de bosque/selva -->
+                            <path d="M10 31 C10 17, 22 10, 32 14 C29 25, 21 32, 10 31 Z" fill="#10b981"/>
+                            <path d="M10 31 C16 25, 22 20, 29 16" stroke="#065f46" stroke-width="2" stroke-linecap="round" fill="none"/>
+                            <!-- Olas marinas de arrecifes y costas -->
+                            <path d="M6 36 Q12 32 18 36 T30 36 T42 36" stroke="#0891b2" stroke-width="3" stroke-linecap="round" fill="none"/>
+                            <path d="M9 42 Q15 38 21 42 T33 42 T40 42" stroke="#06b6d4" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                        </svg>
+                    </div>
+                </div>
+                <div>
+                    <span class="inline-block text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                        5.° Grado • Ciencias Naturales
+                    </span>
+                    <h1 class="text-lg sm:text-2xl font-bold text-emerald-900 leading-tight">
+                        Crucigrama: Ecosistemas de Panamá
+                    </h1>
+                </div>
+            </div>
+
+            <!-- Barra de progreso y botón de sonido -->
+            <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                <div class="flex-1 sm:flex-initial sm:w-48">
+                    <div class="flex justify-between text-xs font-bold text-slate-600 mb-1">
+                        <span>Progreso</span>
+                        <span id="progressText" class="text-emerald-700">0 / 12 palabras</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden shadow-inner">
+                        <div id="progressBar" class="h-full bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 transition-all duration-500 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <button id="soundToggleBtn" type="button" title="Activar o desactivar sonido"
+                    class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 transition flex items-center justify-center">
+                    <span id="soundIcon" class="text-lg leading-none">🔊</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Encabezado exclusivo para la hoja impresa -->
+    <div class="hidden print-only px-6 pt-4 pb-2 border-b-2 border-black mb-4">
+        <div class="flex justify-between items-end">
+            <div>
+                <h1 class="text-2xl font-bold">Crucigrama: Ecosistemas de Panamá</h1>
+                <p class="text-sm">Ciencias Naturales — Quinto Grado de Primaria</p>
+            </div>
+            <div class="text-sm space-y-1 text-right">
+                <p>Nombre: _______________________________</p>
+                <p>Fecha: _________________ Grupo: 5.° _____</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenido principal -->
+    <main class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7">
+
+        <!-- Banner de pista activa (ideal para teléfonos, tabletas y pizarras digitales) -->
+        <div id="activeClueBanner" class="mb-5 bg-white rounded-2xl border-2 border-emerald-200 shadow-md p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+            <div class="flex items-start gap-3">
+                <span id="activeClueBadge" class="px-3 py-1 rounded-xl font-display font-bold text-sm bg-emerald-600 text-white shadow-sm flex-shrink-0">
+                    3 Horizontal
+                </span>
+                <div>
+                    <p id="activeClueCategory" class="text-xs font-extrabold uppercase tracking-wide text-teal-700">
+                        Ecosistema Marino • 8 letras
+                    </p>
+                    <p id="activeClueText" class="text-sm sm:text-base font-bold text-slate-800">
+                        Ecosistema marino formado por corales de colores, como los de Bocas del Toro y Guna Yala.
+                    </p>
+                </div>
+            </div>
+            <button id="toggleDirBtn" type="button"
+                class="self-end sm:self-center text-xs font-bold px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition whitespace-nowrap">
+                🔄 Cambiar dirección
+            </button>
+        </div>
+
+        <!-- Diseño responsivo de dos columnas en escritorio y una columna en móvil -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start print-layout">
+
+            <!-- Columna izquierda: Tablero, botones y tarjeta de dato curioso -->
+            <section class="lg:col-span-7 flex flex-col items-center">
+                <!-- Contenedor del tablero 12x12 -->
+                <div class="w-full max-w-[540px] bg-white p-2.5 sm:p-4 rounded-3xl shadow-xl border-2 border-emerald-100">
+                    <div id="crosswordGrid" class="crossword-grid" role="grid" aria-label="Cuadrícula del crucigrama sobre los ecosistemas de Panamá">
+                        <!-- Generado dinámicamente con JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Caja de retroalimentación interactiva (reemplaza alert()) -->
+                <div id="feedbackBox" class="w-full max-w-[540px] mt-4 hidden rounded-2xl p-3.5 text-sm font-bold border-2 animate-pop no-print">
+                    <div class="flex items-center gap-2.5">
+                        <span id="feedbackIcon" class="text-xl"></span>
+                        <span id="feedbackMessage"></span>
+                    </div>
+                </div>
+
+                <!-- Botones de juego ubicados fuera del tablero -->
+                <div class="w-full max-w-[540px] mt-5 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 no-print">
+                    <button id="checkBtn" type="button"
+                        class="btn-game flex items-center gap-2 px-4 py-2.5 rounded-2xl font-display font-semibold text-white bg-gradient-to-b from-emerald-500 to-emerald-600 shadow-[0_4px_0_#047857] text-sm sm:text-base">
+                        <span>✅</span> Verificar
+                    </button>
+
+                    <button id="hintBtn" type="button"
+                        class="btn-game flex items-center gap-2 px-4 py-2.5 rounded-2xl font-display font-semibold text-white bg-gradient-to-b from-amber-500 to-amber-600 shadow-[0_4px_0_#b45309] text-sm sm:text-base">
+                        <span>💡</span> Pista (<span id="hintCountBadge">0</span>)
+                    </button>
+
+                    <button id="printBtn" type="button"
+                        class="btn-game flex items-center gap-2 px-4 py-2.5 rounded-2xl font-display font-semibold text-white bg-gradient-to-b from-cyan-600 to-teal-700 shadow-[0_4px_0_#115e59] text-sm sm:text-base">
+                        <span>🖨️</span> Imprimir
+                    </button>
+
+                    <button id="resetBtn" type="button"
+                        class="btn-game flex items-center gap-2 px-4 py-2.5 rounded-2xl font-display font-semibold text-slate-700 bg-gradient-to-b from-slate-100 to-slate-200 border border-slate-300 shadow-[0_4px_0_#94a3b8] text-sm sm:text-base">
+                        <span>🧹</span> Reiniciar
+                    </button>
+                </div>
+
+                <!-- Tarjeta de Dato Curioso ecológico -->
+                <div id="funFactCard" class="w-full max-w-[540px] mt-5 bg-gradient-to-r from-emerald-50 via-teal-50 to-amber-50 border-2 border-emerald-300 rounded-2xl p-4 shadow-sm no-print">
+                    <div class="flex items-start gap-3">
+                        <span class="text-2xl flex-shrink-0">🌿</span>
+                        <div>
+                            <h3 id="funFactTitle" class="font-display font-bold text-emerald-900 text-base">
+                                ¡Descubre la biodiversidad de Panamá!
+                            </h3>
+                            <p id="funFactBody" class="text-sm text-emerald-800 mt-0.5 leading-relaxed">
+                                Completa cada palabra para desbloquear un dato curioso sobre nuestros bosques, manglares, arrecifes, humedales y parques nacionales. Nota: No es necesario escribir tildes.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Columna derecha: Listas de pistas Horizontales y Verticales -->
+            <aside class="lg:col-span-5 space-y-5">
+                <!-- Pistas Horizontales -->
+                <div class="clue-card bg-white rounded-3xl shadow-lg border-2 border-emerald-100 p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b-2 border-emerald-50">
+                        <h2 class="font-display text-lg sm:text-xl font-bold text-emerald-800 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-800 inline-flex items-center justify-center text-sm">➡️</span>
+                            Horizontales
+                        </h2>
+                        <span class="text-xs font-bold text-slate-400">6 palabras</span>
+                    </div>
+                    <ul id="acrossCluesList" class="space-y-2">
+                        <!-- Generado dinámicamente -->
+                    </ul>
+                </div>
+
+                <!-- Pistas Verticales -->
+                <div class="clue-card bg-white rounded-3xl shadow-lg border-2 border-cyan-100 p-4 sm:p-5">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b-2 border-cyan-50">
+                        <h2 class="font-display text-lg sm:text-xl font-bold text-cyan-800 flex items-center gap-2">
+                            <span class="w-7 h-7 rounded-lg bg-cyan-100 text-cyan-800 inline-flex items-center justify-center text-sm">⬇️</span>
+                            Verticales
+                        </h2>
+                        <span class="text-xs font-bold text-slate-400">6 palabras</span>
+                    </div>
+                    <ul id="downCluesList" class="space-y-2">
+                        <!-- Generado dinámicamente -->
+                    </ul>
+                </div>
+
+                <!-- Guía rápida para estudiantes -->
+                <div class="bg-white/85 rounded-2xl border border-slate-200 p-4 text-xs sm:text-sm text-slate-600 space-y-1.5 no-print">
+                    <p class="font-extrabold text-slate-800">🦜 ¿Cómo jugar?</p>
+                    <p>• Toca o haz clic en una pista o en cualquier casilla blanca para escribir.</p>
+                    <p>• En los cuadritos donde se cruzan dos palabras, tócalo otra vez (o presiona <strong>Espacio</strong>) para cambiar entre Horizontal y Vertical.</p>
+                    <p>• Las palabras con tilde (como <em>Páramo</em>) se aceptan automáticamente con o sin tilde.</p>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <!-- Modal de confirmación para reiniciar (sin usar confirm()) -->
+    <div id="resetModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-40 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-slate-200 animate-pop text-center">
+            <div class="text-4xl mb-2">🧹</div>
+            <h3 class="font-display text-xl font-bold text-slate-800">¿Reiniciar el crucigrama?</h3>
+            <p class="text-sm text-slate-600 mt-2">
+                Se borrarán todas las letras del tablero para que puedas volver a resolverlo desde el inicio.
+            </p>
+            <div class="mt-5 flex items-center justify-center gap-3">
+                <button id="cancelResetBtn" type="button"
+                    class="px-4 py-2.5 rounded-xl font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 transition">
+                    Cancelar
+                </button>
+                <button id="confirmResetBtn" type="button"
+                    class="px-5 py-2.5 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-md transition">
+                    Sí, reiniciar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Victoria al completar las 12 palabras -->
+    <div id="victoryModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 z-40 no-print">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-4 border-emerald-400 animate-pop text-center relative overflow-hidden">
+            <div class="text-5xl sm:text-6xl mb-3">🏆🌎🌿</div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-emerald-800">
+                ¡Guardián de la Naturaleza!
+            </h2>
+            <p class="text-slate-700 font-semibold mt-2 text-base">
+                ¡Excelente trabajo! Completaste todos los ecosistemas y elementos naturales de Panamá.
+            </p>
+
+            <div class="mt-5 grid grid-cols-2 gap-3 bg-emerald-50/90 p-4 rounded-2xl border border-emerald-200">
+                <div>
+                    <p class="text-xs font-bold uppercase text-slate-500">Palabras resueltas</p>
+                    <p class="font-display text-2xl font-bold text-emerald-600">12 / 12</p>
+                </div>
+                <div>
+                    <p class="text-xs font-bold uppercase text-slate-500">Pistas usadas</p>
+                    <p id="victoryHints" class="font-display text-2xl font-bold text-amber-600">0</p>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-500 mt-4 leading-relaxed">
+                Cuidar los manglares, bosques, humedales, sabanas y arrecifes de Panamá protege el agua, el aire y el hogar de miles de especies.
+            </p>
+
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button id="closeVictoryBtn" type="button"
+                    class="btn-game px-5 py-2.5 rounded-2xl font-display font-semibold text-emerald-800 bg-emerald-100 hover:bg-emerald-200">
+                    Ver mi tablero
+                </button>
+                <button id="playAgainBtn" type="button"
+                    class="btn-game px-6 py-2.5 rounded-2xl font-display font-semibold text-white bg-gradient-to-b from-emerald-500 to-emerald-600 shadow-[0_4px_0_#047857]">
+                    Jugar otra vez
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * =========================================================================
+         * DATOS DEL CRUCIGRAMA: ECOSISTEMAS DE PANAMÁ (5.° GRADO DE PRIMARIA)
+         * =========================================================================
+         * Cuadrícula cuadrada verificada: 12 filas (0..11) x 12 columnas (0..11).
+         * 12 palabras en total: 6 Horizontales y 6 Verticales.
+         * Todas las intersecciones están validadas y completamente conectadas.
+         */
+        const GRID_ROWS = 12;
+        const GRID_COLS = 12;
+
+        const WORDS = [
+            // --- HORIZONTALES (across) ---
+            {
+                id: '3A',
+                number: 3,
+                direction: 'across',
+                row: 1,
+                col: 4,
+                answer: 'ARRECIFE',
+                displayName: 'Arrecife',
+                category: 'Ecosistema Marino',
+                clue: 'Ecosistema marino formado por corales de colores, como los de Bocas del Toro y Guna Yala.',
+                funFact: 'Los arrecifes de coral son llamados las "selvas del mar" porque protegen a miles de peces, tortugas marinas y estrellas de mar.'
+            },
+            {
+                id: '6A',
+                number: 6,
+                direction: 'across',
+                row: 5,
+                col: 0,
+                answer: 'ESTUARIO',
+                displayName: 'Estuario',
+                category: 'Ecosistema Acuático',
+                clue: 'Lugar costero donde el agua dulce de un río se mezcla con el agua salada del mar.',
+                funFact: 'Los estuarios panameños son muy ricos en nutrientes y sirven de guardería natural para camarones, cangrejos y peces pequeños.'
+            },
+            {
+                id: '8A',
+                number: 8,
+                direction: 'across',
+                row: 7,
+                col: 5,
+                answer: 'SABANA',
+                displayName: 'Sabana',
+                category: 'Ecosistema Terrestre',
+                clue: 'Ecosistema de extensos pastizales y árboles dispersos, común en Coclé y las provincias centrales.',
+                funFact: 'En las sabanas de Panamá el clima tiene una estación seca muy marcada y habitan animales como el venado cola blanca y el armadillo.'
+            },
+            {
+                id: '9A',
+                number: 9,
+                direction: 'across',
+                row: 8,
+                col: 0,
+                answer: 'BOSQUE',
+                displayName: 'Bosque',
+                category: 'Ecosistema Terrestre',
+                clue: 'Ecosistema lleno de árboles que produce oxígeno y sirve de hogar a monos, perezosos y aves.',
+                funFact: 'Panamá posee bosques húmedos, secos y de montaña que protegen las cuencas de agua necesarias para el Canal y nuestras ciudades.'
+            },
+            {
+                id: '10A',
+                number: 10,
+                direction: 'across',
+                row: 9,
+                col: 7,
+                answer: 'FAUNA',
+                displayName: 'Fauna',
+                category: 'Elemento Natural',
+                clue: 'Conjunto de todos los animales que viven en un ecosistema, como el águila harpía y la rana dorada.',
+                funFact: 'Al ser un puente biológico entre Norteamérica y Suramérica, Panamá posee una de las faunas más diversas del planeta.'
+            },
+            {
+                id: '11A',
+                number: 11,
+                direction: 'across',
+                row: 11,
+                col: 0,
+                answer: 'HUMEDAL',
+                displayName: 'Humedal',
+                category: 'Ecosistema Acuático',
+                clue: 'Terreno cubierto de agua dulce o salada, como la Bahía de Panamá, vital para las aves migratorias.',
+                funFact: 'El Humedal Bahía de Panamá recibe cada año a millones de aves playeras que viajan miles de kilómetros para descansar y alimentarse.'
+            },
+
+            // --- VERTICALES (down) ---
+            {
+                id: '1D',
+                number: 1,
+                direction: 'down',
+                row: 0,
+                col: 4,
+                answer: 'MANGLAR',
+                displayName: 'Manglar',
+                category: 'Ecosistema Costero',
+                clue: 'Ecosistema costero de árboles con raíces largas que crecen en el agua salada y protegen las playas.',
+                funFact: 'Los manglares actúan como escudos naturales contra las olas fuertes y las inundaciones, además de guardar muchísimo carbono.'
+            },
+            {
+                id: '2D',
+                number: 2,
+                direction: 'down',
+                row: 1,
+                col: 1,
+                answer: 'NUBOSO',
+                displayName: 'Bosque Nuboso',
+                category: 'Ecosistema de Montaña',
+                clue: 'Tipo de bosque frío de montaña casi siempre envuelto en neblina, como los de Boquete y Cerro Azul.',
+                funFact: 'En el bosque nuboso de las tierras altas de Chiriquí vive el quetzal resplandeciente y crecen cientos de especies de orquídeas.'
+            },
+            {
+                id: '4D',
+                number: 4,
+                direction: 'down',
+                row: 1,
+                col: 10,
+                answer: 'FLORA',
+                displayName: 'Flora',
+                category: 'Elemento Natural',
+                clue: 'Conjunto de plantas, árboles y flores de un ecosistema, como la orquídea Flor del Espíritu Santo.',
+                funFact: 'En Panamá existen más de 10,000 especies de plantas, incluyendo árboles majestuosos como el cuipo y el árbol Panamá.'
+            },
+            {
+                id: '5D',
+                number: 5,
+                direction: 'down',
+                row: 3,
+                col: 6,
+                answer: 'COIBA',
+                displayName: 'Parque Nacional Coiba',
+                category: 'Área Protegida Marina',
+                clue: 'Isla y Parque Nacional del Pacífico panameño famoso por sus ballenas, tortugas y corales.',
+                funFact: 'El Parque Nacional Coiba es Patrimonio Natural de la Humanidad y alberga uno de los arrecifes más grandes del Pacífico oriental.'
+            },
+            {
+                id: '7D',
+                number: 7,
+                direction: 'down',
+                row: 6,
+                col: 8,
+                answer: 'PARAMO',
+                displayName: 'Páramo',
+                category: 'Ecosistema de Alta Montaña',
+                clue: 'Ecosistema muy frío ubicado en las cumbres más altas de Panamá, como en el Parque Internacional La Amistad.',
+                funFact: 'El páramo panameño se encuentra por encima de los 3,000 metros de altura, donde resisten musgos, arbustos bajos y plantas únicas.'
+            },
+            {
+                id: '8D',
+                number: 8,
+                direction: 'down',
+                row: 7,
+                col: 5,
+                answer: 'SELVA',
+                displayName: 'Selva',
+                category: 'Ecosistema Terrestre',
+                clue: 'Bosque tropical muy denso y lluvioso, como la del Darién, donde habitan jaguares y tucanes.',
+                funFact: 'La selva del Darién es el área boscosa más grande de Centroamérica y refugio del águila harpía, el ave nacional de Panamá.'
+            }
+        ];
+
+        /**
+         * =========================================================================
+         * ESTADO GLOBAL DEL CRUCIGRAMA
+         * =========================================================================
+         */
+        let gridData = [];               // Matriz 2D de celdas (null si es casilla vacía)
+        let activeWordId = '3A';         // Palabra seleccionada inicialmente
+        let activeCell = { r: 1, c: 4 }; // Coordenada enfocada actualmente
+        let solvedWordIds = new Set();   // IDs de palabras ya resueltas correctamente
+        let hintsUsed = 0;               // Total de pistas solicitadas
+        let soundEnabled = true;         // Estado de efectos sonoros
+        let synth = null;                // Sintetizador musical Tone.js
+        let victoryShown = false;        // Control para mostrar la celebración una sola vez
+
+        /**
+         * =========================================================================
+         * SISTEMA DE AUDIO SINTETIZADO CON TONE.JS
+         * =========================================================================
+         */
+        function initAudio() {
+            try {
+                if (!synth && typeof Tone !== 'undefined') {
+                    synth = new Tone.PolySynth(Tone.Synth, {
+                        oscillator: { type: 'sine' },
+                        envelope: { attack: 0.01, decay: 0.14, sustain: 0.05, release: 0.25 }
+                    }).toDestination();
+                    synth.volume.value = -10;
+                }
+                if (typeof Tone !== 'undefined' && Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+            } catch (err) {
+                // Ignorar silenciosamente si el navegador bloquea la reproducción de audio
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                if (type === 'type') {
+                    synth.triggerAttackRelease('D5', '32n', now);
+                } else if (type === 'hint') {
+                    synth.triggerAttackRelease(['F5', 'A5'], '16n', now);
+                } else if (type === 'word') {
+                    synth.triggerAttackRelease('C5', '16n', now);
+                    synth.triggerAttackRelease('E5', '16n', now + 0.08);
+                    synth.triggerAttackRelease('G5', '8n', now + 0.16);
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease('G3', '16n', now);
+                } else if (type === 'victory') {
+                    const notes = ['C5', 'E5', 'G5', 'B5', 'C6'];
+                    notes.forEach((n, idx) => {
+                        synth.triggerAttackRelease(n, '8n', now + idx * 0.11);
+                    });
+                }
+            } catch (err) {
+                // Continuar normalmente si falla el audio
+            }
+        }
+
+        /**
+         * =========================================================================
+         * NORMALIZACIÓN Y CONSTRUCCIÓN DE LA MATRIZ DEL CRUCIGRAMA
+         * =========================================================================
+         */
+        /**
+         * Limpia un carácter ingresado eliminando tildes y conservando solo letras A-Z.
+         */
+        function normalizeLetter(char) {
+            if (!char) return '';
+            const clean = char
+                .toUpperCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^A-Z]/g, '');
+            return clean.slice(-1);
+        }
+
+        /**
+         * Inicializa la matriz 12x12 y vincula cada celda con sus palabras correspondientes.
+         */
+        function buildGridData() {
+            gridData = Array.from({ length: GRID_ROWS }, () =>
+                Array.from({ length: GRID_COLS }, () => null)
+            );
+
+            WORDS.forEach(word => {
+                for (let i = 0; i < word.answer.length; i++) {
+                    const r = word.direction === 'across' ? word.row : word.row + i;
+                    const c = word.direction === 'across' ? word.col + i : word.col;
+
+                    if (!gridData[r][c]) {
+                        gridData[r][c] = {
+                            r,
+                            c,
+                            solution: word.answer[i],
+                            value: '',
+                            number: null,
+                            words: [],
+                            hinted: false,
+                            inputEl: null,
+                            cellEl: null
+                        };
+                    }
+
+                    // Colocar número de pista en la casilla inicial de la palabra
+                    if (i === 0) {
+                        gridData[r][c].number = word.number;
+                    }
+
+                    gridData[r][c].words.push(word.id);
+                }
+            });
+        }
+
+        function getWordById(id) {
+            return WORDS.find(w => w.id === id);
+        }
+
+        function getCellsForWord(word) {
+            const cells = [];
+            for (let i = 0; i < word.answer.length; i++) {
+                const r = word.direction === 'across' ? word.row : word.row + i;
+                const c = word.direction === 'across' ? word.col + i : word.col;
+                cells.push(gridData[r][c]);
+            }
+            return cells;
+        }
+
+        /**
+         * =========================================================================
+         * RENDERIZADO DEL TABLERO Y LAS PISTAS
+         * =========================================================================
+         */
+        function renderGrid() {
+            const gridContainer = document.getElementById('crosswordGrid');
+            gridContainer.innerHTML = '';
+
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const cellData = gridData[r][c];
+                    const cellDiv = document.createElement('div');
+                    cellDiv.setAttribute('role', 'gridcell');
+
+                    if (!cellData) {
+                        cellDiv.className = 'cw-cell cw-empty';
+                        gridContainer.appendChild(cellDiv);
+                        continue;
+                    }
+
+                    cellDiv.className = 'cw-cell cw-letter-cell';
+                    cellDiv.dataset.row = r;
+                    cellDiv.dataset.col = c;
+
+                    if (cellData.number !== null) {
+                        const numSpan = document.createElement('span');
+                        numSpan.className = 'cw-number';
+                        numSpan.textContent = cellData.number;
+                        cellDiv.appendChild(numSpan);
+                    }
+
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.maxLength = 2; // Facilita sobrescribir letras en teclados móviles
+                    input.autocomplete = 'off';
+                    input.autocapitalize = 'characters';
+                    input.spellcheck = false;
+                    input.className = 'cw-input';
+                    input.setAttribute('aria-label', `Fila ${r + 1}, columna ${c + 1}`);
+
+                    // Al tocar una casilla ya seleccionada en un cruce, alterna entre Horizontal y Vertical
+                    input.addEventListener('pointerdown', (e) => {
+                        if (activeCell.r === r && activeCell.c === c && cellData.words.length > 1) {
+                            e.preventDefault();
+                            toggleDirectionAtCell(r, c);
+                            input.focus();
+                        }
+                    });
+
+                    input.addEventListener('focus', () => {
+                        selectCell(r, c, false);
+                    });
+
+                    input.addEventListener('input', (e) => {
+                        handleCellInput(r, c, e.target.value);
+                    });
+
+                    input.addEventListener('keydown', (e) => {
+                        handleCellKeydown(e, r, c);
+                    });
+
+                    cellData.cellEl = cellDiv;
+                    cellData.inputEl = input;
+
+                    cellDiv.appendChild(input);
+                    gridContainer.appendChild(cellDiv);
+                }
+            }
+        }
+
+        function renderClues() {
+            const acrossList = document.getElementById('acrossCluesList');
+            const downList = document.getElementById('downCluesList');
+            acrossList.innerHTML = '';
+            downList.innerHTML = '';
+
+            const acrossWords = WORDS.filter(w => w.direction === 'across').sort((a, b) => a.number - b.number);
+            const downWords = WORDS.filter(w => w.direction === 'down').sort((a, b) => a.number - b.number);
+
+            const createClueItem = (word) => {
+                const li = document.createElement('li');
+                li.id = `clue-${word.id}`;
+                li.className = 'clue-item cursor-pointer rounded-2xl border-2 border-slate-100 p-2.5 sm:p-3 transition hover:border-slate-300 flex items-start gap-2.5';
+
+                const badgeColor = word.direction === 'across'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-cyan-700 text-white';
+
+                li.innerHTML = `
+                    <span class="w-6 h-6 rounded-lg ${badgeColor} font-display font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5">
+                        ${word.number}
+                    </span>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wide text-slate-400">
+                                ${word.category} • ${word.answer.length} letras
+                            </span>
+                            <span class="clue-check hidden text-emerald-600 font-extrabold text-xs">✓ ¡Listo!</span>
+                        </div>
+                        <p class="clue-text text-sm font-semibold text-slate-700 leading-snug mt-0.5">
+                            ${word.clue}
+                        </p>
+                    </div>
+                `;
+
+                li.addEventListener('click', () => {
+                    selectWord(word.id, true);
+                });
+
+                return li;
+            };
+
+            acrossWords.forEach(w => acrossList.appendChild(createClueItem(w)));
+            downWords.forEach(w => downList.appendChild(createClueItem(w)));
+        }
+
+        /**
+         * =========================================================================
+         * SELECCIÓN, NAVEGACIÓN Y CONTROL DE TECLADO
+         * =========================================================================
+         */
+        function selectWord(wordId, shouldFocus = true) {
+            const word = getWordById(wordId);
+            if (!word) return;
+
+            activeWordId = word.id;
+            const cells = getCellsForWord(word);
+
+            // Posicionar el cursor en la primera casilla vacía o al inicio de la palabra
+            const firstEmpty = cells.find(cell => !cell.value) || cells[0];
+            activeCell = { r: firstEmpty.r, c: firstEmpty.c };
+
+            updateHighlights();
+            if (shouldFocus && firstEmpty.inputEl) {
+                firstEmpty.inputEl.focus();
+            }
+        }
+
+        function selectCell(r, c, shouldFocus = false) {
+            const cell = gridData[r][c];
+            if (!cell) return;
+
+            activeCell = { r, c };
+
+            if (!cell.words.includes(activeWordId)) {
+                activeWordId = cell.words[0];
+            }
+
+            updateHighlights();
+            if (shouldFocus && cell.inputEl) {
+                cell.inputEl.focus();
+            }
+        }
+
+        function toggleDirectionAtCell(r, c) {
+            const cell = gridData[r][c];
+            if (!cell || cell.words.length < 2) return;
+
+            const otherWordId = cell.words.find(id => id !== activeWordId);
+            if (otherWordId) {
+                activeWordId = otherWordId;
+                updateHighlights();
+            }
+        }
+
+        /**
+         * Sincroniza los resaltados visuales del tablero, banner superior y lista de pistas.
+         */
+        function updateHighlights() {
+            const activeWord = getWordById(activeWordId);
+            const activeWordCells = activeWord ? getCellsForWord(activeWord) : [];
+            const activeCellKeys = new Set(activeWordCells.map(cell => `${cell.r},${cell.c}`));
+
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const cell = gridData[r][c];
+                    if (!cell) continue;
+
+                    cell.cellEl.classList.toggle('in-active-word', activeCellKeys.has(`${r},${c}`));
+                    cell.cellEl.classList.toggle('is-selected', activeCell.r === r && activeCell.c === c);
+                }
+            }
+
+            if (activeWord) {
+                const badge = document.getElementById('activeClueBadge');
+                const dirLabel = activeWord.direction === 'across' ? 'Horizontal' : 'Vertical';
+                badge.textContent = `${activeWord.number} ${dirLabel}`;
+                badge.className = `px-3 py-1 rounded-xl font-display font-bold text-sm text-white shadow-sm flex-shrink-0 ${
+                    activeWord.direction === 'across' ? 'bg-emerald-600' : 'bg-cyan-700'
+                }`;
+
+                document.getElementById('activeClueCategory').textContent =
+                    `${activeWord.category} • ${activeWord.answer.length} letras`;
+                document.getElementById('activeClueText').textContent = activeWord.clue;
+            }
+
+            WORDS.forEach(w => {
+                const li = document.getElementById(`clue-${w.id}`);
+                if (!li) return;
+                const isActive = w.id === activeWordId;
+                const isSolved = solvedWordIds.has(w.id);
+
+                li.classList.toggle('active-clue', isActive);
+                li.classList.toggle('solved-clue', isSolved);
+
+                const checkEl = li.querySelector('.clue-check');
+                const textEl = li.querySelector('.clue-text');
+                if (checkEl) checkEl.classList.toggle('hidden', !isSolved);
+                if (textEl) {
+                    textEl.classList.toggle('line-through', isSolved);
+                    textEl.classList.toggle('text-emerald-800', isSolved);
+                }
+            });
+        }
+
+        function handleCellInput(r, c, rawValue) {
+            const cell = gridData[r][c];
+            if (!cell) return;
+
+            const letter = normalizeLetter(rawValue);
+            cell.value = letter;
+            cell.inputEl.value = letter;
+            cell.cellEl.classList.remove('is-wrong');
+
+            if (letter) {
+                playSound('type');
+                evaluateWords();
+                moveStepInActiveWord(1);
+            } else {
+                evaluateWords();
+            }
+        }
+
+        function handleCellKeydown(e, r, c) {
+            const cell = gridData[r][c];
+            if (!cell) return;
+
+            if (e.key === 'Backspace') {
+                e.preventDefault();
+                if (cell.value) {
+                    cell.value = '';
+                    cell.inputEl.value = '';
+                    cell.cellEl.classList.remove('is-wrong', 'is-correct', 'is-hinted');
+                    cell.hinted = false;
+                    evaluateWords();
+                } else {
+                    moveStepInActiveWord(-1, true);
+                }
+            } else if (e.key === ' ' || e.key === 'Tab') {
+                e.preventDefault();
+                if (e.key === ' ') {
+                    toggleDirectionAtCell(r, c);
+                } else {
+                    const idx = WORDS.findIndex(w => w.id === activeWordId);
+                    const nextIdx = (idx + (e.shiftKey ? -1 : 1) + WORDS.length) % WORDS.length;
+                    selectWord(WORDS[nextIdx].id, true);
+                }
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                navigateArrow(r, c, 0, 1);
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                navigateArrow(r, c, 0, -1);
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                navigateArrow(r, c, 1, 0);
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                navigateArrow(r, c, -1, 0);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                checkAllAnswers();
+            }
+        }
+
+        function moveStepInActiveWord(step, clearOnMove = false) {
+            const word = getWordById(activeWordId);
+            if (!word) return;
+
+            const cells = getCellsForWord(word);
+            const currentIdx = cells.findIndex(c => c.r === activeCell.r && c.c === activeCell.c);
+            const nextIdx = currentIdx + step;
+
+            if (nextIdx >= 0 && nextIdx < cells.length) {
+                const target = cells[nextIdx];
+                if (clearOnMove && target.value) {
+                    target.value = '';
+                    target.inputEl.value = '';
+                    target.cellEl.classList.remove('is-wrong', 'is-correct', 'is-hinted');
+                    target.hinted = false;
+                    evaluateWords();
+                }
+                selectCell(target.r, target.c, true);
+            }
+        }
+
+        function navigateArrow(r, c, dr, dc) {
+            let nr = r + dr;
+            let nc = c + dc;
+            while (nr >= 0 && nr < GRID_ROWS && nc >= 0 && nc < GRID_COLS) {
+                if (gridData[nr][nc]) {
+                    const desiredDir = dr !== 0 ? 'down' : 'across';
+                    const matchingWord = gridData[nr][nc].words.find(
+                        id => getWordById(id).direction === desiredDir
+                    );
+                    if (matchingWord) activeWordId = matchingWord;
+                    selectCell(nr, nc, true);
+                    return;
+                }
+                nr += dr;
+                nc += dc;
+            }
+        }
+
+        /**
+         * =========================================================================
+         * VALIDACIÓN, PROGRESO, PISTAS Y DATOS CURIOSOS
+         * =========================================================================
+         */
+        function evaluateWords() {
+            let newlySolvedWord = null;
+
+            WORDS.forEach(word => {
+                const cells = getCellsForWord(word);
+                const isWordCorrect = cells.every(cd => cd.value === cd.solution);
+
+                if (isWordCorrect) {
+                    if (!solvedWordIds.has(word.id)) {
+                        solvedWordIds.add(word.id);
+                        newlySolvedWord = word;
+                    }
+                } else {
+                    solvedWordIds.delete(word.id);
+                }
+            });
+
+            // Marcar en verde las celdas que forman parte de alguna palabra resuelta
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const cd = gridData[r][c];
+                    if (!cd) continue;
+                    const partOfSolved = cd.words.some(id => solvedWordIds.has(id));
+                    if (partOfSolved && cd.value === cd.solution) {
+                        cd.cellEl.classList.add('is-correct');
+                        cd.cellEl.classList.remove('is-wrong');
+                    } else if (!partOfSolved) {
+                        cd.cellEl.classList.remove('is-correct');
+                    }
+                }
+            }
+
+            updateProgressUI();
+            updateHighlights();
+
+            if (newlySolvedWord) {
+                showFunFact(newlySolvedWord);
+                if (solvedWordIds.size === WORDS.length) {
+                    triggerVictory();
+                } else {
+                    playSound('word');
+                    showFeedback(
+                        'success',
+                        `¡Muy bien! Completaste "${newlySolvedWord.displayName}". ¡Lee el dato curioso abajo!`
+                    );
+                }
+            }
+        }
+
+        function updateProgressUI() {
+            const solved = solvedWordIds.size;
+            const total = WORDS.length;
+            const pct = Math.round((solved / total) * 100);
+
+            document.getElementById('progressText').textContent = `${solved} / ${total} palabras`;
+            document.getElementById('progressBar').style.width = `${pct}%`;
+        }
+
+        function showFunFact(word) {
+            const card = document.getElementById('funFactCard');
+            document.getElementById('funFactTitle').textContent =
+                `Dato curioso: ${word.displayName} (${word.category})`;
+            document.getElementById('funFactBody').textContent = word.funFact;
+
+            card.classList.remove('animate-pop');
+            void card.offsetWidth;
+            card.classList.add('animate-pop');
+        }
+
+        function showFeedback(type, message) {
+            const box = document.getElementById('feedbackBox');
+            const icon = document.getElementById('feedbackIcon');
+            const msg = document.getElementById('feedbackMessage');
+
+            box.className = 'w-full max-w-[540px] mt-4 rounded-2xl p-3.5 text-sm font-bold border-2 animate-pop no-print ';
+
+            if (type === 'success') {
+                box.className += 'bg-emerald-50 border-emerald-300 text-emerald-800';
+                icon.textContent = '🌱';
+            } else if (type === 'error') {
+                box.className += 'bg-red-50 border-red-300 text-red-800';
+                icon.textContent = '🔎';
+            } else {
+                box.className += 'bg-cyan-50 border-cyan-300 text-cyan-900';
+                icon.textContent = '💡';
+            }
+
+            msg.textContent = message;
+            box.classList.remove('hidden');
+        }
+
+        /**
+         * Revisa todas las letras escritas en el tablero e indica aciertos o correcciones.
+         */
+        function checkAllAnswers() {
+            let filledCount = 0;
+            let wrongCount = 0;
+            let totalCells = 0;
+
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const cell = gridData[r][c];
+                    if (!cell) continue;
+                    totalCells++;
+
+                    if (cell.value) {
+                        filledCount++;
+                        if (cell.value === cell.solution) {
+                            cell.cellEl.classList.add('is-correct');
+                            cell.cellEl.classList.remove('is-wrong');
+                        } else {
+                            cell.cellEl.classList.add('is-wrong');
+                            cell.cellEl.classList.remove('is-correct');
+                            wrongCount++;
+                        }
+                    } else {
+                        cell.cellEl.classList.remove('is-wrong');
+                    }
+                }
+            }
+
+            if (filledCount === 0) {
+                showFeedback('info', '¡Todavía no has escrito ninguna letra! Toca un cuadrito blanco para comenzar.');
+                return;
+            }
+
+            if (wrongCount > 0) {
+                playSound('error');
+                showFeedback(
+                    'error',
+                    `Hay ${wrongCount} ${wrongCount === 1 ? 'letra' : 'letras'} en rojo para corregir. ¡Revisa las pistas e inténtalo de nuevo!`
+                );
+            } else if (solvedWordIds.size === WORDS.length) {
+                triggerVictory();
+            } else {
+                playSound('word');
+                const remaining = totalCells - filledCount;
+                showFeedback(
+                    'success',
+                    `¡Excelente! Todas tus letras están correctas. Solo te faltan ${remaining} cuadritos.`
+                );
+            }
+        }
+
+        /**
+         * Revela una letra correcta dentro de la palabra seleccionada.
+         */
+        function giveHint() {
+            const word = getWordById(activeWordId);
+            if (!word) return;
+
+            const cells = getCellsForWord(word);
+            let target = gridData[activeCell.r][activeCell.c];
+            if (!target || !target.words.includes(activeWordId) || target.value === target.solution) {
+                target = cells.find(cd => cd.value !== cd.solution);
+            }
+
+            if (!target) {
+                const pendingWord = WORDS.find(w => !solvedWordIds.has(w.id));
+                if (!pendingWord) {
+                    showFeedback('success', '¡Ya completaste todo el crucigrama!');
+                    return;
+                }
+                activeWordId = pendingWord.id;
+                target = getCellsForWord(pendingWord).find(cd => cd.value !== cd.solution);
+            }
+
+            if (target) {
+                target.value = target.solution;
+                target.inputEl.value = target.solution;
+                target.hinted = true;
+                target.cellEl.classList.add('is-hinted', 'is-correct');
+                target.cellEl.classList.remove('is-wrong');
+
+                hintsUsed++;
+                document.getElementById('hintCountBadge').textContent = hintsUsed;
+                playSound('hint');
+
+                selectCell(target.r, target.c, true);
+                evaluateWords();
+
+                if (solvedWordIds.size < WORDS.length) {
+                    showFeedback('info', `Pista revelada: la letra "${target.solution}" va en ese cuadrito.`);
+                }
+            }
+        }
+
+        /**
+         * Limpia el tablero completo y reinicia contadores y mensajes.
+         */
+        function resetGame() {
+            solvedWordIds.clear();
+            hintsUsed = 0;
+            victoryShown = false;
+            document.getElementById('hintCountBadge').textContent = '0';
+
+            for (let r = 0; r < GRID_ROWS; r++) {
+                for (let c = 0; c < GRID_COLS; c++) {
+                    const cell = gridData[r][c];
+                    if (!cell) continue;
+                    cell.value = '';
+                    cell.hinted = false;
+                    cell.inputEl.value = '';
+                    cell.cellEl.classList.remove('is-correct', 'is-wrong', 'is-hinted');
+                }
+            }
+
+            document.getElementById('feedbackBox').classList.add('hidden');
+            document.getElementById('funFactTitle').textContent = '¡Descubre la biodiversidad de Panamá!';
+            document.getElementById('funFactBody').textContent =
+                'Completa cada palabra para desbloquear un dato curioso sobre nuestros bosques, manglares, arrecifes, humedales y parques nacionales. Nota: No es necesario escribir tildes.';
+
+            updateProgressUI();
+            selectWord('3A', true);
+        }
+
+        /**
+         * =========================================================================
+         * CELEBRACIÓN DE VICTORIA Y CONFETI ECOLÓGICO EN CANVAS
+         * =========================================================================
+         */
+        function triggerVictory() {
+            if (victoryShown) return;
+            victoryShown = true;
+
+            playSound('victory');
+            document.getElementById('victoryHints').textContent = hintsUsed;
+            const modal = document.getElementById('victoryModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            launchConfetti();
+        }
+
+        function launchConfetti() {
+            const canvas = document.getElementById('confettiCanvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#10b981', '#06b6d4', '#f59e0b', '#84cc16', '#38bdf8'];
+            const particles = Array.from({ length: 115 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * -canvas.height * 0.5,
+                w: 7 + Math.random() * 6,
+                h: 5 + Math.random() * 5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                vx: (Math.random() - 0.5) * 3,
+                vy: 2.5 + Math.random() * 4,
+                rot: Math.random() * 360,
+                vrot: (Math.random() - 0.5) * 10
+            }));
+
+            let frames = 0;
+            function animateConfetti() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vrot;
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+
+                frames++;
+                if (frames < 210) {
+                    requestAnimationFrame(animateConfetti);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            animateConfetti();
+        }
+
+        /**
+         * =========================================================================
+         * INICIALIZACIÓN DE EVENTOS AL CARGAR LA PÁGINA
+         * =========================================================================
+         */
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                buildGridData();
+                renderGrid();
+                renderClues();
+                updateProgressUI();
+                selectWord('3A', false);
+
+                // Botones principales
+                document.getElementById('checkBtn').addEventListener('click', checkAllAnswers);
+                document.getElementById('hintBtn').addEventListener('click', giveHint);
+                document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+                // Cambiar dirección desde el banner superior
+                document.getElementById('toggleDirBtn').addEventListener('click', () => {
+                    const cell = gridData[activeCell.r]?.[activeCell.c];
+                    if (cell && cell.words.length > 1) {
+                        toggleDirectionAtCell(activeCell.r, activeCell.c);
+                    } else {
+                        const currentWord = getWordById(activeWordId);
+                        const nextDir = currentWord.direction === 'across' ? 'down' : 'across';
+                        const firstOther = WORDS.find(w => w.direction === nextDir && !solvedWordIds.has(w.id))
+                            || WORDS.find(w => w.direction === nextDir);
+                        if (firstOther) selectWord(firstOther.id, true);
+                    }
+                });
+
+                // Control de sonido
+                document.getElementById('soundToggleBtn').addEventListener('click', () => {
+                    soundEnabled = !soundEnabled;
+                    document.getElementById('soundIcon').textContent = soundEnabled ? '🔊' : '🔇';
+                    if (soundEnabled) playSound('type');
+                });
+
+                // Modal de confirmación de reinicio
+                const resetModal = document.getElementById('resetModal');
+                document.getElementById('resetBtn').addEventListener('click', () => {
+                    resetModal.classList.remove('hidden');
+                    resetModal.classList.add('flex');
+                });
+                document.getElementById('cancelResetBtn').addEventListener('click', () => {
+                    resetModal.classList.add('hidden');
+                    resetModal.classList.remove('flex');
+                });
+                document.getElementById('confirmResetBtn').addEventListener('click', () => {
+                    resetModal.classList.add('hidden');
+                    resetModal.classList.remove('flex');
+                    resetGame();
+                });
+
+                // Modal de victoria
+                const victoryModal = document.getElementById('victoryModal');
+                document.getElementById('closeVictoryBtn').addEventListener('click', () => {
+                    victoryModal.classList.add('hidden');
+                    victoryModal.classList.remove('flex');
+                });
+                document.getElementById('playAgainBtn').addEventListener('click', () => {
+                    victoryModal.classList.add('hidden');
+                    victoryModal.classList.remove('flex');
+                    resetGame();
+                });
+
+                // Ajustar tamaño del canvas de confeti si cambia el tamaño de pantalla
+                window.addEventListener('resize', () => {
+                    const canvas = document.getElementById('confettiCanvas');
+                    if (canvas) {
+                        canvas.width = window.innerWidth;
+                        canvas.height = window.innerHeight;
+                    }
+                });
+            } catch (error) {
+                console.error('Error al iniciar el crucigrama de ecosistemas:', error);
+            }
+        });
+    </script>
+</body>
+</html>
